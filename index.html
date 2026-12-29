@@ -57,11 +57,15 @@
     <section id="view-tree" class="grid grid-cols-1 xl:grid-cols-4 gap-4">
       <div class="xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200 bg-slate-50 text-xs">
-          <div class="flex items-center gap-3">
-            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-indigo-500 inline-block"></span> Groom</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span> Bride</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-500 inline-block"></span> Both</span>
-            <span class="text-slate-400">Drag canvas to pan • Click node to inspect</span>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 bg-[#991b1b] inline-block"></span> Son/Daughter</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 bg-[#2563eb] inline-block"></span> Siblings</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 bg-[#16a34a] inline-block"></span> Spouse</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 bg-[#7c3aed] inline-block"></span> Guardian</span>
+            <span class="text-slate-300">|</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-500 inline-block"></span> Groom</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span> Bride</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span> Both</span>
           </div>
           <div class="flex items-center gap-1.5">
             <button onclick="zoomTree(0.15)" class="px-2 py-1 border rounded bg-white hover:bg-slate-100">+</button>
@@ -70,7 +74,7 @@
             <button onclick="exportSVG()" class="px-2 py-1 border rounded bg-white hover:bg-slate-100">Export SVG</button>
           </div>
         </div>
-        <div id="treeContainer" class="tree-canvas relative h-[600px] overflow-hidden cursor-grab active:cursor-grabbing">
+        <div id="treeContainer" class="tree-canvas relative h-[620px] overflow-hidden cursor-grab active:cursor-grabbing">
           <svg id="treeSvg" class="w-full h-full"></svg>
         </div>
       </div>
@@ -87,6 +91,7 @@
       <table class="w-full text-left text-sm">
         <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
           <tr>
+            <th class="px-4 py-3">Photo</th>
             <th class="px-4 py-3">ID</th>
             <th class="px-4 py-3">Gen</th>
             <th class="px-4 py-3">Name / House</th>
@@ -105,10 +110,10 @@
       <form onsubmit="createManualLink(event)" class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 text-sm">
         <select id="linkFrom" required class="border rounded-lg px-3 py-2"></select>
         <select id="linkRelation" class="border rounded-lg px-3 py-2">
-          <option value="PARENT_OF">PARENT_OF (From → To)</option>
-          <option value="SPOUSE_OF">SPOUSE_OF (Bridge)</option>
-          <option value="SIBLING_OF">SIBLING_OF</option>
-          <option value="GUARDIAN_OF">GUARDIAN_OF</option>
+          <option value="PARENT_OF">PARENT_OF (Son/Daughter — Blood Red)</option>
+          <option value="SPOUSE_OF">SPOUSE_OF (Spouse — Green)</option>
+          <option value="SIBLING_OF">SIBLING_OF (Siblings — Blue)</option>
+          <option value="GUARDIAN_OF">GUARDIAN_OF (Guardian — Purple)</option>
         </select>
         <select id="linkTo" required class="border rounded-lg px-3 py-2"></select>
         <input id="linkNotes" placeholder="Notes (optional)" class="border rounded-lg px-3 py-2" />
@@ -154,7 +159,10 @@
         <div><label class="block text-slate-600 mb-1">Email</label><input id="m_EMAIL" type="email" class="w-full border rounded-lg px-3 py-2" /></div>
         <div><label class="block text-slate-600 mb-1">City / Native Place</label><input id="m_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" /></div>
         <div><label class="block text-slate-600 mb-1">Occupation / Education</label><input id="m_OCCUPATION_EDU" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Photo URL</label><input id="m_PHOTO_URL" type="url" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div class="sm:col-span-2">
+          <label class="block text-slate-600 mb-1">Photo URL (Drive share link or direct HTTPS image)</label>
+          <input id="m_PHOTO_URL" type="url" placeholder="https://drive.google.com/file/d/.../view or https://..." class="w-full border rounded-lg px-3 py-2" />
+        </div>
         <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Notes</label><textarea id="m_NOTES" rows="2" class="w-full border rounded-lg px-3 py-2"></textarea></div>
         <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('memberModal')" class="px-4 py-2 border rounded-lg">Cancel</button>
@@ -189,6 +197,7 @@
         <div><label class="block text-slate-600 mb-1">Gender</label><select id="r_GENDER" class="w-full border rounded-lg px-3 py-2"><option>Male</option><option>Female</option><option>Other</option></select></div>
         <div><label class="block text-slate-600 mb-1">Living Status</label><select id="r_LIVING_STATUS" class="w-full border rounded-lg px-3 py-2"><option>Living</option><option>Deceased</option></select></div>
         <div><label class="block text-slate-600 mb-1">Native Place</label><input id="r_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Photo URL (optional)</label><input id="r_PHOTO_URL" type="url" class="w-full border rounded-lg px-3 py-2" /></div>
         <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Notes</label><input id="r_NOTES" class="w-full border rounded-lg px-3 py-2" /></div>
         <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('relativeModal')" class="px-4 py-2 border rounded-lg">Cancel</button>
@@ -211,10 +220,10 @@
         <div>
           <label class="block text-slate-600 mb-1">Relation</label>
           <select id="edit_RELATION" class="w-full border rounded-lg px-3 py-2">
-            <option value="PARENT_OF">PARENT_OF</option>
-            <option value="SPOUSE_OF">SPOUSE_OF</option>
-            <option value="SIBLING_OF">SIBLING_OF</option>
-            <option value="GUARDIAN_OF">GUARDIAN_OF</option>
+            <option value="PARENT_OF">PARENT_OF (Son/Daughter — Blood Red)</option>
+            <option value="SPOUSE_OF">SPOUSE_OF (Spouse — Green)</option>
+            <option value="SIBLING_OF">SIBLING_OF (Siblings — Blue)</option>
+            <option value="GUARDIAN_OF">GUARDIAN_OF (Guardian — Purple)</option>
           </select>
         </div>
         <div><label class="block text-slate-600 mb-1">To</label><select id="edit_TO_ID" class="w-full border rounded-lg px-3 py-2"></select></div>
@@ -228,7 +237,6 @@
   </div>
 
   <script>
-    
     const API_URL = 'https://script.google.com/macros/s/AKfycbzejcHhEfYzi6s6NRCHIWBIi9-qwyKv55RgCJEs9d2oaKQKjKm46al2e-vg3TsxTKsUfg/exec';
     const MEMBER_FIELDS = [
       'ID', 'BRANCH', 'FULL_NAME', 'HOUSE_NAME', 'MAIDEN_NAME', 'GENDER',
@@ -236,18 +244,50 @@
       'CITY_NATIVE_PLACE', 'OCCUPATION_EDU', 'PHOTO_URL', 'NOTES'
     ];
 
+    const REL_COLORS = {
+      PARENT_OF: { stroke: '#991b1b', badge: 'bg-red-100 text-red-900 border-red-200', label: 'Son/Daughter' },
+      SIBLING_OF: { stroke: '#2563eb', badge: 'bg-blue-100 text-blue-800 border-blue-200', label: 'Siblings' },
+      SPOUSE_OF: { stroke: '#16a34a', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', label: 'Spouse' },
+      GUARDIAN_OF: { stroke: '#7c3aed', badge: 'bg-purple-100 text-purple-800 border-purple-200', label: 'Guardian' }
+    };
+
     let state = {
       members: [],
       links: [],
       activeTab: 'tree',
       selectedId: 'FAM000001',
-      pan: { x: 110, y: 40 },
+      pan: { x: 115, y: 40 },
       zoom: 1
     };
 
     const setStatus = (msg) => document.getElementById('statusBar').textContent = msg;
     const closeModal = (id) => document.getElementById(id).classList.add('hidden');
     const esc = s => String(s || '').replace(/&/g, '&').replace(/</g, '<').replace(/"/g, '"');
+
+    function initialsOf(name) {
+      return String(name || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase() || '?';
+    }
+
+    function normalizePhotoUrl(url) {
+      const raw = String(url || '').trim();
+      if (!raw) return '';
+      const fileMatch = raw.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (fileMatch) return `https://drive.google.com/thumbnail?id=${fileMatch[1]}&sz=w240`;
+      const openMatch = raw.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (raw.includes('drive.google.com') && openMatch) return `https://drive.google.com/thumbnail?id=${openMatch[1]}&sz=w240`;
+      return /^https?:\/\//i.test(raw) ? raw : '';
+    }
+
+    function avatarHtml(member, sizeClass = 'w-10 h-10') {
+      const src = normalizePhotoUrl(member.PHOTO_URL);
+      const initials = esc(initialsOf(member.FULL_NAME));
+      if (!src) {
+        return `<div class="${sizeClass} rounded-full bg-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center shrink-0">${initials}</div>`;
+      }
+      return `<img src="${esc(src)}" alt="${esc(member.FULL_NAME)}" referrerpolicy="no-referrer"
+        onerror="this.outerHTML='<div class="${sizeClass} rounded-full bg-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center shrink-0">${initials}</div>'"
+        class="${sizeClass} rounded-full object-cover border border-slate-200 shrink-0" />`;
+    }
 
     async function apiPost(payload) {
       const res = await fetch(API_URL, {
@@ -337,7 +377,7 @@
 
       const refGen = genMap.get(refId) || 1;
       const tGen = genMap.get(targetId) || 1;
-      const diff = refGen - tGen; // positive = ancestor (older)
+      const diff = refGen - tGen;
 
       const prefix = n => n <= 0 ? '' : n === 1 ? 'Great-' : n === 2 ? '2× Great-' : `${n}× Great-`;
       if (diff === 1) return `${target.GENDER === 'Female' ? 'Mother' : 'Father'} of ${ref.FULL_NAME.split(' ')[0]}`;
@@ -419,6 +459,7 @@
       document.getElementById('r_FULL_NAME').value = '';
       document.getElementById('r_HOUSE_NAME').value = '';
       document.getElementById('r_CITY_NATIVE_PLACE').value = '';
+      document.getElementById('r_PHOTO_URL').value = '';
       document.getElementById('r_NOTES').value = '';
       document.getElementById('r_ROLE').value = 'FATHER';
       syncRelativeDefaults();
@@ -455,6 +496,7 @@
         LIVING_STATUS: document.getElementById('r_LIVING_STATUS').value,
         DOB_PRECISION: 'YEAR',
         CITY_NATIVE_PLACE: document.getElementById('r_CITY_NATIVE_PLACE').value.trim(),
+        PHOTO_URL: document.getElementById('r_PHOTO_URL').value.trim(),
         NOTES: document.getElementById('r_NOTES').value.trim()
       };
       setStatus('Creating relative and linking...');
@@ -530,19 +572,20 @@
       const list = getFilteredMembers();
       document.getElementById('tableBody').innerHTML = list.map(m => `
         <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 font-mono text-xs text-slate-500">${m.ID}</td>
-          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-medium">Gen ${genMap.get(m.ID) || 1}</span></td>
-          <td class="px-4 py-3"><div class="font-medium">${m.FULL_NAME}</div><div class="text-xs text-slate-500">${m.HOUSE_NAME || ''}</div></td>
-          <td class="px-4 py-3 text-xs text-slate-600">${getRelationLabel(m.ID, refId, genMap)}</td>
-          <td class="px-4 py-3 text-xs">${m.BRANCH || '-'}</td>
-          <td class="px-4 py-3 text-xs">${m.LIVING_STATUS || '-'}</td>
-          <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap text-xs">
+          <td class="px-4 py-2.5">${avatarHtml(m, 'w-10 h-10')}</td>
+          <td class="px-4 py-2.5 font-mono text-xs text-slate-500">${m.ID}</td>
+          <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-medium">Gen ${genMap.get(m.ID) || 1}</span></td>
+          <td class="px-4 py-2.5"><div class="font-medium">${esc(m.FULL_NAME)}</div><div class="text-xs text-slate-500">${esc(m.HOUSE_NAME || '')}</div></td>
+          <td class="px-4 py-2.5 text-xs text-slate-600">${esc(getRelationLabel(m.ID, refId, genMap))}</td>
+          <td class="px-4 py-2.5 text-xs">${esc(m.BRANCH || '-')}</td>
+          <td class="px-4 py-2.5 text-xs">${esc(m.LIVING_STATUS || '-')}</td>
+          <td class="px-4 py-2.5 text-right space-x-2 whitespace-nowrap text-xs">
             <button onclick="openRelativeModal('${m.ID}')" class="text-emerald-700 hover:underline">+ Relative</button>
             <button onclick="openMemberModal(state.members.find(x=>x.ID==='${m.ID}'))" class="text-indigo-600 hover:underline">Edit</button>
             <button onclick="deleteMember('${m.ID}', ${JSON.stringify(m.FULL_NAME)})" class="text-rose-600 hover:underline">Delete</button>
           </td>
         </tr>
-      `).join('') || `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No members match filter.</td></tr>`;
+      `).join('') || `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No members match filter.</td></tr>`;
     }
 
     function renderLinks() {
@@ -550,19 +593,22 @@
         const m = state.members.find(x => x.ID === id);
         return m ? `${m.FULL_NAME} (${id})` : id;
       };
-      document.getElementById('linksBody').innerHTML = state.links.map(l => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 font-mono text-xs">${l.LINK_ID}</td>
-          <td class="px-4 py-3">${nameOf(l.FROM_ID)}</td>
-          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-mono">${l.RELATION}</span></td>
-          <td class="px-4 py-3">${nameOf(l.TO_ID)}</td>
-          <td class="px-4 py-3 text-xs text-slate-500">${l.NOTES || ''}</td>
-          <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap text-xs">
-            <button onclick="openEditLinkModal('${l.LINK_ID}')" class="text-indigo-600 hover:underline">Edit</button>
-            <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-600 hover:underline">Remove</button>
-          </td>
-        </tr>
-      `).join('') || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No relationships yet.</td></tr>`;
+      document.getElementById('linksBody').innerHTML = state.links.map(l => {
+        const style = REL_COLORS[l.RELATION] || { badge: 'bg-slate-100 text-slate-700 border-slate-200', label: l.RELATION };
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-mono text-xs">${l.LINK_ID}</td>
+            <td class="px-4 py-3">${esc(nameOf(l.FROM_ID))}</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded border text-xs font-medium ${style.badge}">${esc(l.RELATION)} • ${esc(style.label)}</span></td>
+            <td class="px-4 py-3">${esc(nameOf(l.TO_ID))}</td>
+            <td class="px-4 py-3 text-xs text-slate-500">${esc(l.NOTES || '')}</td>
+            <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap text-xs">
+              <button onclick="openEditLinkModal('${l.LINK_ID}')" class="text-indigo-600 hover:underline">Edit</button>
+              <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-600 hover:underline">Remove</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No relationships yet.</td></tr>`;
     }
 
     function renderInspector() {
@@ -578,14 +624,15 @@
       const nameOf = id => (state.members.find(x => x.ID === id) || {}).FULL_NAME || id;
 
       panel.innerHTML = `
-        <div class="flex items-start justify-between gap-2 mb-3">
-          <div>
+        <div class="flex items-start gap-3 mb-3">
+          ${avatarHtml(m, 'w-14 h-14')}
+          <div class="min-w-0 flex-1">
             <span class="text-[11px] font-mono text-slate-400">${m.ID} • Gen ${genMap.get(m.ID) || 1}</span>
-            <h2 class="text-base font-bold text-slate-900">${m.FULL_NAME}</h2>
-            <p class="text-xs text-indigo-700 font-medium">${getRelationLabel(m.ID, refId, genMap)}</p>
-            <p class="text-xs text-slate-500">${m.HOUSE_NAME || 'No house name'} • ${m.BRANCH || ''}</p>
+            <h2 class="text-base font-bold text-slate-900 truncate">${esc(m.FULL_NAME)}</h2>
+            <p class="text-xs text-indigo-700 font-medium">${esc(getRelationLabel(m.ID, refId, genMap))}</p>
+            <p class="text-xs text-slate-500">${esc(m.HOUSE_NAME || 'No house name')} • ${esc(m.BRANCH || '')}</p>
           </div>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100">${m.LIVING_STATUS || ''}</span>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100">${esc(m.LIVING_STATUS || '')}</span>
         </div>
         <div class="flex flex-wrap gap-1.5 mb-4">
           <button onclick="openRelativeModal('${m.ID}')" class="bg-emerald-600 text-white px-2.5 py-1.5 rounded text-xs">+ Add Relative</button>
@@ -597,8 +644,9 @@
           <div class="space-y-1.5 max-h-56 overflow-y-auto">
             ${rels.map(l => {
               const other = l.FROM_ID === m.ID ? l.TO_ID : l.FROM_ID;
+              const style = REL_COLORS[l.RELATION] || { badge: 'bg-slate-100 text-slate-700 border-slate-200', label: l.RELATION };
               return `<div class="flex items-center justify-between text-xs bg-slate-50 px-2 py-1.5 rounded">
-                <span><strong class="font-mono">${l.RELATION}</strong> → ${nameOf(other)}</span>
+                <span class="truncate"><span class="px-1.5 py-0.5 rounded border text-[10px] font-medium ${style.badge}">${esc(style.label)}</span> → ${esc(nameOf(other))}</span>
                 <span class="space-x-1.5 ml-2 whitespace-nowrap">
                   <button onclick="openEditLinkModal('${l.LINK_ID}')" class="text-indigo-600 hover:underline">Edit</button>
                   <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-500 hover:underline">×</button>
@@ -623,6 +671,8 @@
       const idSet = new Set(nodes.map(n => n.ID));
       const parentEdges = state.links.filter(l => l.RELATION === 'PARENT_OF' && idSet.has(l.FROM_ID) && idSet.has(l.TO_ID));
       const spouseEdges = state.links.filter(l => l.RELATION === 'SPOUSE_OF' && idSet.has(l.FROM_ID) && idSet.has(l.TO_ID));
+      const siblingEdges = state.links.filter(l => l.RELATION === 'SIBLING_OF' && idSet.has(l.FROM_ID) && idSet.has(l.TO_ID));
+      const guardianEdges = state.links.filter(l => l.RELATION === 'GUARDIAN_OF' && idSet.has(l.FROM_ID) && idSet.has(l.TO_ID));
 
       const layers = new Map();
       nodes.forEach(n => {
@@ -631,7 +681,7 @@
         layers.get(g).push(n);
       });
 
-      const nodeW = 196, nodeH = 82, gapX = 28, gapY = 118;
+      const nodeW = 216, nodeH = 88, gapX = 30, gapY = 124;
       const pos = new Map();
       const sortedGens = [...layers.keys()].sort((a, b) => a - b);
 
@@ -640,9 +690,9 @@
         const row = layers.get(g);
         const y = (g - 1) * (nodeH + gapY);
         railsSvg += `
-          <g transform="translate(-95, ${y + 18})">
-            <rect width="78" height="24" rx="6" fill="#0f172a" />
-            <text x="39" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">GEN ${g} (${row.length})</text>
+          <g transform="translate(-102, ${y + 24})">
+            <rect width="84" height="24" rx="6" fill="#0f172a" />
+            <text x="42" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">GEN ${g} (${row.length})</text>
           </g>
         `;
         row.forEach((m, idx) => {
@@ -660,37 +710,60 @@
         const x1 = a.x + nodeW / 2, y1 = a.y + nodeH;
         const x2 = b.x + nodeW / 2, y2 = b.y;
         const midY = (y1 + y2) / 2;
-        edgesSvg += `<path d="M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}" fill="none" stroke="#94a3b8" stroke-width="1.8" />`;
+        edgesSvg += `<path d="M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}" fill="none" stroke="${REL_COLORS.PARENT_OF.stroke}" stroke-width="2" />`;
       });
 
       spouseEdges.forEach(e => {
         const a = pos.get(e.FROM_ID), b = pos.get(e.TO_ID);
         if (!a || !b) return;
-        edgesSvg += `<line x1="${a.x + nodeW}" y1="${a.y + nodeH / 2}" x2="${b.x}" y2="${b.y + nodeH / 2}" stroke="#d97706" stroke-width="2.2" stroke-dasharray="5 4" />`;
+        edgesSvg += `<line x1="${a.x + nodeW}" y1="${a.y + nodeH / 2}" x2="${b.x}" y2="${b.y + nodeH / 2}" stroke="${REL_COLORS.SPOUSE_OF.stroke}" stroke-width="2.5" stroke-dasharray="5 4" />`;
       });
 
+      siblingEdges.forEach(e => {
+        const a = pos.get(e.FROM_ID), b = pos.get(e.TO_ID);
+        if (!a || !b) return;
+        const y = a.y + nodeH - 8;
+        edgesSvg += `<path d="M ${a.x + nodeW / 2} ${y} Q ${(a.x + b.x + nodeW) / 2} ${y + 26} ${b.x + nodeW / 2} ${y}" fill="none" stroke="${REL_COLORS.SIBLING_OF.stroke}" stroke-width="1.8" stroke-dasharray="3 3" />`;
+      });
+
+      guardianEdges.forEach(e => {
+        const a = pos.get(e.FROM_ID), b = pos.get(e.TO_ID);
+        if (!a || !b) return;
+        edgesSvg += `<line x1="${a.x + nodeW / 2}" y1="${a.y + nodeH}" x2="${b.x + nodeW / 2}" y2="${b.y}" stroke="${REL_COLORS.GUARDIAN_OF.stroke}" stroke-width="1.8" stroke-dasharray="4 3" />`;
+      });
+
+      let defsSvg = '<defs>';
       let nodesSvg = '';
       nodes.forEach(m => {
         const p = pos.get(m.ID);
         const g = genMap.get(m.ID) || 1;
         const relText = getRelationLabel(m.ID, refId, genMap);
         const selected = m.ID === state.selectedId;
+        const photoUrl = normalizePhotoUrl(m.PHOTO_URL);
+        const clipId = `clip-${m.ID}`;
 
+        defsSvg += `<clipPath id="${clipId}"><circle cx="34" cy="40" r="21" /></clipPath>`;
         nodesSvg += `
           <g transform="translate(${p.x}, ${p.y})" onclick="selectNode('${m.ID}')" class="cursor-pointer">
             <rect width="${nodeW}" height="${nodeH}" rx="10" fill="${branchBg(m.BRANCH)}"
               stroke="${selected ? '#0f172a' : branchStroke(m.BRANCH)}" stroke-width="${selected ? 3 : 1.75}" />
-            <text x="10" y="20" font-size="12.5" font-weight="700" fill="#0f172a">${esc(m.FULL_NAME)}</text>
-            <rect x="${nodeW - 54}" y="8" width="44" height="16" rx="4" fill="#0f172a" opacity="0.85" />
-            <text x="${nodeW - 32}" y="19" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">G${g}</text>
-            <text x="10" y="38" font-size="10.5" fill="#475569">${esc(m.HOUSE_NAME || m.BRANCH || '')}</text>
-            <text x="10" y="54" font-size="9.5" fill="#64748b">${esc(m.ID)} • ${esc(m.LIVING_STATUS || '')}</text>
-            <text x="10" y="71" font-size="9" font-style="italic" fill="#334155">${esc(relText)}</text>
+            <circle cx="34" cy="40" r="21" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1" />
+            ${photoUrl
+              ? `<image href="${esc(photoUrl)}" x="13" y="19" width="42" height="42" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clipId})" crossorigin="anonymous" />`
+              : `<text x="34" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="#334155">${esc(initialsOf(m.FULL_NAME))}</text>`
+            }
+            <text x="64" y="22" font-size="12" font-weight="700" fill="#0f172a">${esc(m.FULL_NAME.slice(0, 18))}</text>
+            <rect x="${nodeW - 44}" y="9" width="35" height="16" rx="4" fill="#0f172a" opacity="0.88" />
+            <text x="${nodeW - 26.5}" y="20" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">G${g}</text>
+            <text x="64" y="39" font-size="10" fill="#475569">${esc((m.HOUSE_NAME || m.BRANCH || '').slice(0, 22))}</text>
+            <text x="64" y="55" font-size="9" fill="#64748b">${esc(m.ID)} • ${esc(m.LIVING_STATUS || '')}</text>
+            <text x="64" y="74" font-size="8.8" font-style="italic" fill="#334155">${esc(relText.slice(0, 27))}</text>
           </g>
         `;
       });
+      defsSvg += '</defs>';
 
-      svg.innerHTML = `<g id="treeViewport" transform="translate(${state.pan.x}, ${state.pan.y}) scale(${state.zoom})">${railsSvg}${edgesSvg}${nodesSvg}</g>`;
+      svg.innerHTML = `${defsSvg}<g id="treeViewport" transform="translate(${state.pan.x}, ${state.pan.y}) scale(${state.zoom})">${railsSvg}${edgesSvg}${nodesSvg}</g>`;
     }
 
     function selectNode(id) {
@@ -705,7 +778,7 @@
     }
 
     function resetView() {
-      state.pan = { x: 110, y: 40 };
+      state.pan = { x: 115, y: 40 };
       state.zoom = 1;
       renderCurrentView();
     }
