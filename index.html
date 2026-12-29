@@ -297,7 +297,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbxh4sfTuPGXZTNpaRbRqbVZCo8D1ACNDGAhmPh3ZwlCwUDt5WJfECk1jcCui3jQz5kkMA/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzejcHhEfYzi6s6NRCHIWBIi9-qwyKv55RgCJEs9d2oaKQKjKm46al2e-vg3TsxTKsUfg/exec';
     const MEMBER_FIELDS = [
       'ID', 'BRANCH', 'FULL_NAME', 'HOUSE_NAME', 'MAIDEN_NAME', 'GENDER',
       'DOB', 'DOB_PRECISION', 'LIVING_STATUS', 'PHONE', 'EMAIL',
@@ -355,10 +355,19 @@
       const res = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        redirect: 'follow'
       });
-      const json = await res.json();
-      if (!json.ok) throw new Error(json.error || 'Request failed');
+      const text = await res.text();
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        throw new Error(`Non-JSON response (HTTP ${res.status}): ${text.slice(0, 180)}`);
+      }
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || `Request failed (HTTP ${res.status})`);
+      }
       return json;
     }
 
@@ -366,8 +375,14 @@
       setStatus('Loading members and relationships...');
       try {
         const res = await fetch(`${API_URL}?action=list`);
-        const json = await res.json();
-        if (!json.ok) throw new Error(json.error || 'Failed to load');
+        const text = await res.text();
+        let json;
+        try {
+          json = JSON.parse(text);
+        } catch {
+          throw new Error(`Non-JSON response (HTTP ${res.status}): ${text.slice(0, 180)}`);
+        }
+        if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to load');
         state.members = json.members || json.rows || [];
         state.links = json.links || [];
         if (!state.members.some(m => m.ID === state.selectedId) && state.members.length) {
@@ -470,7 +485,6 @@
       if (refConn.parents.some(x => x.ID === targetId)) return `${target.GENDER === 'Female' ? 'Mother' : 'Father'} of ${refName}`;
       if (refConn.children.some(x => x.ID === targetId)) return `${target.GENDER === 'Female' ? 'Daughter' : 'Son'} of ${refName}`;
 
-      // Uncle / Aunt (sibling of parent)
       const paternalUncleAunt = refConn.parents.some(p => p.GENDER === 'Male' && getImmediateConnections(p.ID).siblings.some(s => s.ID === targetId));
       const maternalUncleAunt = refConn.parents.some(p => p.GENDER === 'Female' && getImmediateConnections(p.ID).siblings.some(s => s.ID === targetId));
       if (paternalUncleAunt || maternalUncleAunt) {
@@ -478,12 +492,10 @@
         return `${side} ${target.GENDER === 'Female' ? 'Aunt' : 'Uncle'} of ${refName}`;
       }
 
-      // Niece / Nephew (child of sibling)
       if (refConn.siblings.some(s => getImmediateConnections(s.ID).children.some(c => c.ID === targetId))) {
         return `${target.GENDER === 'Female' ? 'Niece' : 'Nephew'} of ${refName}`;
       }
 
-      // In-laws (spouse of sibling or parent of spouse)
       if (refConn.siblings.some(s => getImmediateConnections(s.ID).spouses.some(sp => sp.ID === targetId))) {
         return `${target.GENDER === 'Female' ? 'Sister-in-law' : 'Brother-in-law'} of ${refName}`;
       }
@@ -530,7 +542,6 @@
         document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById('tab-' + t);
         if (!btn) return;
-        if (t === 'editor') btn.classList.toggle('hidden', !state.editingId && tab !== 'editor');
         btn.className = (t === tab ? 'px-4 py-1.5 rounded-md text-sm font-medium bg-slate-900 text-white'
           : (t === 'editor' ? 'px-4 py-1.5 rounded-md text-sm font-medium text-indigo-700 bg-indigo-50'
             : 'px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900'))
@@ -589,7 +600,10 @@
         await loadAll();
         const saved = state.members.find(m => m.ID === savedId);
         if (saved) openMemberEditor(saved);
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        setStatus(`Save failed: ${err.message}`);
+        alert(`Save failed: ${err.message}`);
+      }
     }
 
     function renderEditorRelationships() {
@@ -646,11 +660,15 @@
       const toId = type === 'CHILD_OF' ? state.editingId : targetId;
       const relation = type === 'CHILD_OF' ? 'PARENT_OF' : type;
 
+      setStatus('Adding relationship...');
       try {
         await apiPost({ action: 'addLink', fromId, toId, relation, notes });
         document.getElementById('ed_NOTES').value = '';
         await loadAll();
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        setStatus(`Add link failed: ${err.message}`);
+        alert(`Add link failed: ${err.message}`);
+      }
     }
 
     function goAddRelationForCurrent() {
@@ -663,6 +681,7 @@
 
     async function createExistingRelationPage(e) {
       e.preventDefault();
+      setStatus('Saving relationship...');
       try {
         await apiPost({
           action: 'addLink',
@@ -674,7 +693,10 @@
         document.getElementById('ar_NOTES').value = '';
         await loadAll();
         switchTab('links');
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        setStatus(`Save relationship failed: ${err.message}`);
+        alert(`Save relationship failed: ${err.message}`);
+      }
     }
 
     function syncRelativeDefaults() {
@@ -710,28 +732,39 @@
         PHOTO_URL: document.getElementById('r_PHOTO_URL').value.trim(),
         NOTES: document.getElementById('r_NOTES').value.trim()
       };
+      setStatus('Creating person and linking...');
       try {
         const res = await apiPost({ action: 'addRelative', anchorId, role, data });
         state.selectedId = res.id;
         await loadAll();
         const created = state.members.find(m => m.ID === res.id);
         if (created) openMemberEditor(created);
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        setStatus(`Create relative failed: ${err.message}`);
+        alert(`Create relative failed: ${err.message}`);
+      }
     }
 
-    async function deleteMember(id, name) {
-      if (!confirm(`Delete ${name} (${id}) and remove its links?`)) return;
+    async function deleteMember(id) {
+      const m = state.members.find(x => x.ID === id);
+      const label = m ? `${m.FULL_NAME} (${id})` : id;
+      if (!window.confirm(`Delete ${label} and remove its links?`)) return;
+      setStatus(`Deleting ${label}...`);
       try {
         await apiPost({ action: 'delete', id });
         if (state.selectedId === id) state.selectedId = null;
         if (state.editingId === id) state.editingId = null;
         await loadAll();
         if (state.activeTab === 'editor') switchTab('table');
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        setStatus(`Delete failed: ${err.message}`);
+        alert(`Delete failed: ${err.message}`);
+      }
     }
 
     async function createManualLink(e) {
       e.preventDefault();
+      setStatus('Adding link...');
       try {
         await apiPost({
           action: 'addLink',
@@ -742,7 +775,10 @@
         });
         document.getElementById('linkNotes').value = '';
         await loadAll();
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        setStatus(`Add link failed: ${err.message}`);
+        alert(`Add link failed: ${err.message}`);
+      }
     }
 
     function openEditLinkModal(linkId) {
@@ -758,6 +794,7 @@
 
     async function saveEditedLink(e) {
       e.preventDefault();
+      setStatus('Updating relationship...');
       try {
         await apiPost({
           action: 'updateLink',
@@ -769,15 +806,22 @@
         });
         closeModal('linkModal');
         await loadAll();
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        setStatus(`Update link failed: ${err.message}`);
+        alert(`Update link failed: ${err.message}`);
+      }
     }
 
     async function deleteLink(linkId) {
-      if (!confirm(`Remove link ${linkId}?`)) return;
+      if (!window.confirm(`Remove link ${linkId}?`)) return;
+      setStatus(`Removing link ${linkId}...`);
       try {
         await apiPost({ action: 'deleteLink', linkId });
         await loadAll();
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        setStatus(`Remove failed: ${err.message}`);
+        alert(`Remove failed: ${err.message}`);
+      }
     }
 
     function renderTable(genMap) {
@@ -786,7 +830,7 @@
       document.getElementById('tableBody').innerHTML = list.map(m => `
         <tr class="hover:bg-slate-50">
           <td class="px-4 py-2.5">${avatarHtml(m, 'w-10 h-10')}</td>
-          <td class="px-4 py-2.5 font-mono text-xs text-slate-500">${m.ID}</td>
+          <td class="px-4 py-2.5 font-mono text-xs text-slate-500">${esc(m.ID)}</td>
           <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-medium">Gen ${genMap.get(m.ID) || 1}</span></td>
           <td class="px-4 py-2.5"><div class="font-medium">${esc(m.FULL_NAME)}</div><div class="text-xs text-slate-500">${esc(m.HOUSE_NAME || '')}</div></td>
           <td class="px-4 py-2.5 text-xs">
@@ -796,8 +840,8 @@
           <td class="px-4 py-2.5 text-xs">${esc(m.BRANCH || '-')}</td>
           <td class="px-4 py-2.5 text-xs">${esc(m.LIVING_STATUS || '-')}</td>
           <td class="px-4 py-2.5 text-right space-x-2 whitespace-nowrap text-xs">
-            <button onclick="openMemberEditor(state.members.find(x=>x.ID==='${m.ID}'))" class="text-indigo-600 font-medium hover:underline">Edit</button>
-            <button onclick="deleteMember('${m.ID}', ${JSON.stringify(m.FULL_NAME)})" class="text-rose-600 hover:underline">Delete</button>
+            <button onclick="openMemberEditor(state.members.find(x=>x.ID==='${esc(m.ID)}'))" class="text-indigo-600 font-medium hover:underline">Edit</button>
+            <button onclick="deleteMember('${esc(m.ID)}')" class="text-rose-600 hover:underline">Delete</button>
           </td>
         </tr>
       `).join('') || `<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">No members match filter.</td></tr>`;
@@ -820,14 +864,14 @@
         const style = REL_COLORS[l.RELATION] || { badge: 'bg-slate-100 text-slate-700 border-slate-200', label: l.RELATION };
         return `
           <tr class="hover:bg-slate-50">
-            <td class="px-4 py-3 font-mono text-xs">${l.LINK_ID}</td>
+            <td class="px-4 py-3 font-mono text-xs">${esc(l.LINK_ID)}</td>
             <td class="px-4 py-3">${esc(a ? `${a.FULL_NAME} (${a.ID})` : l.FROM_ID)}</td>
             <td class="px-4 py-3"><span class="px-2 py-0.5 rounded border text-xs font-medium ${style.badge}">${esc(l.RELATION)} • ${esc(style.label)}</span></td>
             <td class="px-4 py-3">${esc(bMem ? `${bMem.FULL_NAME} (${bMem.ID})` : l.TO_ID)}</td>
             <td class="px-4 py-3 text-xs text-slate-500">${esc(l.NOTES || '')}</td>
             <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap text-xs">
-              <button onclick="openEditLinkModal('${l.LINK_ID}')" class="text-indigo-600 hover:underline">Edit</button>
-              <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-600 hover:underline">Remove</button>
+              <button onclick="openEditLinkModal('${esc(l.LINK_ID)}')" class="text-indigo-600 hover:underline">Edit</button>
+              <button onclick="deleteLink('${esc(l.LINK_ID)}')" class="text-rose-600 hover:underline">Remove</button>
             </td>
           </tr>
         `;
@@ -850,15 +894,15 @@
         <div class="flex items-start gap-3 mb-3">
           ${avatarHtml(m, 'w-14 h-14')}
           <div class="min-w-0 flex-1">
-            <span class="text-[11px] font-mono text-slate-400">${m.ID} • Gen ${genMap.get(m.ID) || 1}</span>
+            <span class="text-[11px] font-mono text-slate-400">${esc(m.ID)} • Gen ${genMap.get(m.ID) || 1}</span>
             <h2 class="text-base font-bold text-slate-900 truncate">${esc(m.FULL_NAME)}</h2>
             <p class="text-xs text-indigo-700 font-medium">${esc(getRelationLabel(m.ID, refId, genMap))}</p>
             <p class="text-xs text-slate-500">${esc(summarizeImmediateConnections(m.ID))}</p>
           </div>
         </div>
         <div class="flex flex-wrap gap-1.5 mb-4">
-          <button onclick="openMemberEditor(state.members.find(x=>x.ID==='${m.ID}'))" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded text-xs">Edit & Links</button>
-          <button onclick="deleteMember('${m.ID}', ${JSON.stringify(m.FULL_NAME)})" class="border border-rose-200 text-rose-600 px-2.5 py-1.5 rounded text-xs hover:bg-rose-50">Delete</button>
+          <button onclick="openMemberEditor(state.members.find(x=>x.ID==='${esc(m.ID)}'))" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded text-xs">Edit & Links</button>
+          <button onclick="deleteMember('${esc(m.ID)}')" class="border border-rose-200 text-rose-600 px-2.5 py-1.5 rounded text-xs hover:bg-rose-50">Delete</button>
         </div>
         <div class="border-t pt-3">
           <div class="text-xs font-semibold text-slate-700 mb-2">Connections (${rels.length})</div>
@@ -869,8 +913,8 @@
               return `<div class="flex items-center justify-between text-xs bg-slate-50 px-2 py-1.5 rounded">
                 <span class="truncate"><span class="px-1.5 py-0.5 rounded border text-[10px] font-medium ${style.badge}">${esc(style.label)}</span> → ${esc(nameOf(other))}</span>
                 <span class="space-x-1.5 ml-2 whitespace-nowrap">
-                  <button onclick="openEditLinkModal('${l.LINK_ID}')" class="text-indigo-600 hover:underline">Edit</button>
-                  <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-500 hover:underline">×</button>
+                  <button onclick="openEditLinkModal('${esc(l.LINK_ID)}')" class="text-indigo-600 hover:underline">Edit</button>
+                  <button onclick="deleteLink('${esc(l.LINK_ID)}')" class="text-rose-500 hover:underline">×</button>
                 </span>
               </div>`;
             }).join('') || '<div class="text-xs text-slate-400">No links yet.</div>'}
@@ -965,7 +1009,7 @@
 
         defsSvg += `<clipPath id="${clipId}"><circle cx="34" cy="40" r="21" /></clipPath>`;
         nodesSvg += `
-          <g transform="translate(${p.x}, ${p.y})" onclick="selectNode('${m.ID}')" class="cursor-pointer">
+          <g transform="translate(${p.x}, ${p.y})" onclick="selectNode('${esc(m.ID)}')" class="cursor-pointer">
             <rect width="${nodeW}" height="${nodeH}" rx="10" fill="${branchBg(m.BRANCH)}"
               stroke="${selected ? '#0f172a' : branchStroke(m.BRANCH)}" stroke-width="${selected ? 3 : 1.75}" />
             <circle cx="34" cy="40" r="21" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1" />
