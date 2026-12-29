@@ -25,16 +25,20 @@
     </header>
 
     <!-- View Tabs & Filters -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
       <div class="inline-flex bg-white border border-slate-200 rounded-lg p-1 self-start">
         <button id="tab-tree" onclick="switchTab('tree')" class="px-4 py-1.5 rounded-md text-sm font-medium bg-slate-900 text-white">Tree View</button>
         <button id="tab-table" onclick="switchTab('table')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Members Table</button>
         <button id="tab-links" onclick="switchTab('links')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Relationships</button>
       </div>
 
-      <div class="flex flex-col sm:flex-row gap-2">
+      <div class="flex flex-wrap gap-2">
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5">
+          <span>Rel to:</span>
+          <select id="relRefSelect" onchange="renderCurrentView()" class="bg-transparent font-medium text-slate-800 focus:outline-none"></select>
+        </label>
         <input id="searchInput" oninput="renderCurrentView()" type="text" placeholder="Search name, house, ID, place..."
-          class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm w-full sm:w-64" />
+          class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm w-full sm:w-56" />
         <select id="branchFilter" onchange="renderCurrentView()" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
           <option value="">All Branches</option>
           <option value="Groom">Groom's Family</option>
@@ -43,6 +47,9 @@
         </select>
       </div>
     </div>
+
+    <!-- Generation Count Strip -->
+    <div id="genCountsBar" class="flex flex-wrap gap-1.5 mb-3 text-xs"></div>
 
     <div id="statusBar" class="text-xs text-slate-500 mb-3">Ready.</div>
 
@@ -63,7 +70,7 @@
             <button onclick="exportSVG()" class="px-2 py-1 border rounded bg-white hover:bg-slate-100">Export SVG</button>
           </div>
         </div>
-        <div id="treeContainer" class="tree-canvas relative h-[560px] overflow-hidden cursor-grab active:cursor-grabbing">
+        <div id="treeContainer" class="tree-canvas relative h-[600px] overflow-hidden cursor-grab active:cursor-grabbing">
           <svg id="treeSvg" class="w-full h-full"></svg>
         </div>
       </div>
@@ -81,10 +88,11 @@
         <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
           <tr>
             <th class="px-4 py-3">ID</th>
+            <th class="px-4 py-3">Gen</th>
             <th class="px-4 py-3">Name / House</th>
+            <th class="px-4 py-3">Relation</th>
             <th class="px-4 py-3">Branch</th>
             <th class="px-4 py-3">Status</th>
-            <th class="px-4 py-3">Native Place</th>
             <th class="px-4 py-3 text-right">Actions</th>
           </tr>
         </thead>
@@ -116,7 +124,7 @@
               <th class="px-4 py-3">Relation</th>
               <th class="px-4 py-3">To</th>
               <th class="px-4 py-3">Notes</th>
-              <th class="px-4 py-3 text-right">Action</th>
+              <th class="px-4 py-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody id="linksBody" class="divide-y divide-slate-100"></tbody>
@@ -164,10 +172,7 @@
         <button onclick="closeModal('relativeModal')" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
       </div>
       <form onsubmit="saveRelative(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-        <div>
-          <label class="block text-slate-600 mb-1">Anchor Person *</label>
-          <select id="r_ANCHOR" required class="w-full border rounded-lg px-3 py-2"></select>
-        </div>
+        <div><label class="block text-slate-600 mb-1">Anchor Person *</label><select id="r_ANCHOR" required class="w-full border rounded-lg px-3 py-2"></select></div>
         <div>
           <label class="block text-slate-600 mb-1">Relationship Role *</label>
           <select id="r_ROLE" onchange="syncRelativeDefaults()" class="w-full border rounded-lg px-3 py-2">
@@ -193,9 +198,37 @@
     </div>
   </div>
 
-  <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbzejcHhEfYzi6s6NRCHIWBIi9-qwyKv55RgCJEs9d2oaKQKjKm46al2e-vg3TsxTKsUfg/exec';
+  <!-- EDIT LINK MODAL -->
+  <div id="linkModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-lg w-full p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-semibold">Edit Relationship</h2>
+        <button onclick="closeModal('linkModal')" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
+      </div>
+      <form onsubmit="saveEditedLink(event)" class="space-y-3 text-sm">
+        <input type="hidden" id="edit_LINK_ID" />
+        <div><label class="block text-slate-600 mb-1">From</label><select id="edit_FROM_ID" class="w-full border rounded-lg px-3 py-2"></select></div>
+        <div>
+          <label class="block text-slate-600 mb-1">Relation</label>
+          <select id="edit_RELATION" class="w-full border rounded-lg px-3 py-2">
+            <option value="PARENT_OF">PARENT_OF</option>
+            <option value="SPOUSE_OF">SPOUSE_OF</option>
+            <option value="SIBLING_OF">SIBLING_OF</option>
+            <option value="GUARDIAN_OF">GUARDIAN_OF</option>
+          </select>
+        </div>
+        <div><label class="block text-slate-600 mb-1">To</label><select id="edit_TO_ID" class="w-full border rounded-lg px-3 py-2"></select></div>
+        <div><label class="block text-slate-600 mb-1">Notes</label><input id="edit_NOTES" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('linkModal')" class="px-4 py-2 border rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save Link</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxh4sfTuPGXZTNpaRbRqbVZCo8D1ACNDGAhmPh3ZwlCwUDt5WJfECk1jcCui3jQz5kkMA/exec';
     const MEMBER_FIELDS = [
       'ID', 'BRANCH', 'FULL_NAME', 'HOUSE_NAME', 'MAIDEN_NAME', 'GENDER',
       'DOB', 'DOB_PRECISION', 'LIVING_STATUS', 'PHONE', 'EMAIL',
@@ -206,13 +239,14 @@
       members: [],
       links: [],
       activeTab: 'tree',
-      selectedId: null,
-      pan: { x: 40, y: 40 },
+      selectedId: 'FAM000001',
+      pan: { x: 110, y: 40 },
       zoom: 1
     };
 
     const setStatus = (msg) => document.getElementById('statusBar').textContent = msg;
     const closeModal = (id) => document.getElementById(id).classList.add('hidden');
+    const esc = s => String(s || '').replace(/&/g, '&').replace(/</g, '<').replace(/"/g, '"');
 
     async function apiPost(payload) {
       const res = await fetch(API_URL, {
@@ -233,14 +267,96 @@
         if (!json.ok) throw new Error(json.error || 'Failed to load');
         state.members = json.members || json.rows || [];
         state.links = json.links || [];
-        if (!state.selectedId && state.members.length) state.selectedId = state.members[0].ID;
-        populateLinkSelects();
+        if (!state.members.some(m => m.ID === state.selectedId) && state.members.length) {
+          state.selectedId = state.members[0].ID;
+        }
+        populateSelects();
         renderCurrentView();
         renderInspector();
         setStatus(`Loaded ${state.members.length} members and ${state.links.length} links.`);
       } catch (err) {
         setStatus(`Error: ${err.message}`);
       }
+    }
+
+    function populateSelects() {
+      const opts = state.members.map(m => `<option value="${m.ID}">${m.FULL_NAME} (${m.ID})</option>`).join('');
+      const refSel = document.getElementById('relRefSelect');
+      const prevRef = refSel.value || 'FAM000001';
+      refSel.innerHTML = opts;
+      refSel.value = state.members.some(m => m.ID === prevRef) ? prevRef : (state.members[0]?.ID || '');
+
+      ['linkFrom', 'linkTo', 'r_ANCHOR', 'edit_FROM_ID', 'edit_TO_ID'].forEach(id => {
+        document.getElementById(id).innerHTML = opts;
+      });
+    }
+
+    function computeGenerations() {
+      const depth = new Map(state.members.map(m => [m.ID, 0]));
+      const parentEdges = state.links.filter(l => l.RELATION === 'PARENT_OF');
+      const spouseEdges = state.links.filter(l => l.RELATION === 'SPOUSE_OF');
+
+      for (let i = 0; i < state.members.length + 2; i++) {
+        let changed = false;
+        parentEdges.forEach(e => {
+          if (!depth.has(e.FROM_ID) || !depth.has(e.TO_ID)) return;
+          const p = depth.get(e.FROM_ID), c = depth.get(e.TO_ID);
+          if (c <= p) { depth.set(e.TO_ID, p + 1); changed = true; }
+        });
+        spouseEdges.forEach(e => {
+          if (!depth.has(e.FROM_ID) || !depth.has(e.TO_ID)) return;
+          const a = depth.get(e.FROM_ID), b = depth.get(e.TO_ID);
+          const maxD = Math.max(a, b);
+          if (a !== maxD) { depth.set(e.FROM_ID, maxD); changed = true; }
+          if (b !== maxD) { depth.set(e.TO_ID, maxD); changed = true; }
+        });
+        if (!changed) break;
+      }
+
+      const minD = Math.min(...[...depth.values(), 0]);
+      const genMap = new Map();
+      depth.forEach((d, id) => genMap.set(id, d - minD + 1));
+      return genMap;
+    }
+
+    function getRelationLabel(targetId, refId, genMap) {
+      const memberMap = new Map(state.members.map(m => [m.ID, m]));
+      const ref = memberMap.get(refId);
+      const target = memberMap.get(targetId);
+      if (!ref || !target) return '';
+      if (targetId === refId) return 'Self (Reference)';
+
+      const isSpouse = state.links.some(l => l.RELATION === 'SPOUSE_OF' &&
+        ((l.FROM_ID === refId && l.TO_ID === targetId) || (l.FROM_ID === targetId && l.TO_ID === refId)));
+      if (isSpouse) return `Spouse of ${ref.FULL_NAME.split(' ')[0]}`;
+
+      const isSibling = state.links.some(l => l.RELATION === 'SIBLING_OF' &&
+        ((l.FROM_ID === refId && l.TO_ID === targetId) || (l.FROM_ID === targetId && l.TO_ID === refId)));
+      if (isSibling) return `Sibling of ${ref.FULL_NAME.split(' ')[0]}`;
+
+      const refGen = genMap.get(refId) || 1;
+      const tGen = genMap.get(targetId) || 1;
+      const diff = refGen - tGen; // positive = ancestor (older)
+
+      const prefix = n => n <= 0 ? '' : n === 1 ? 'Great-' : n === 2 ? '2× Great-' : `${n}× Great-`;
+      if (diff === 1) return `${target.GENDER === 'Female' ? 'Mother' : 'Father'} of ${ref.FULL_NAME.split(' ')[0]}`;
+      if (diff > 1) return `${prefix(diff - 1)}${target.GENDER === 'Female' ? 'Grandmother' : 'Grandfather'} of ${ref.FULL_NAME.split(' ')[0]}`;
+      if (diff === -1) return `${target.GENDER === 'Female' ? 'Daughter' : 'Son'} of ${ref.FULL_NAME.split(' ')[0]}`;
+      if (diff < -1) return `${prefix(Math.abs(diff) - 1)}${target.GENDER === 'Female' ? 'Granddaughter' : 'Grandson'} of ${ref.FULL_NAME.split(' ')[0]}`;
+
+      return `Relative (Gen ${tGen})`;
+    }
+
+    function renderGenCounts(genMap) {
+      const counts = new Map();
+      state.members.forEach(m => {
+        const g = genMap.get(m.ID) || 1;
+        counts.set(g, (counts.get(g) || 0) + 1);
+      });
+      const gens = [...counts.keys()].sort((a, b) => a - b);
+      document.getElementById('genCountsBar').innerHTML = gens.map(g =>
+        `<span class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 font-medium">Gen ${g}: <strong>${counts.get(g)}</strong></span>`
+      ).join('');
     }
 
     function switchTab(tab) {
@@ -266,16 +382,11 @@
     }
 
     function renderCurrentView() {
-      if (state.activeTab === 'tree') renderTree();
-      if (state.activeTab === 'table') renderTable();
+      const genMap = computeGenerations();
+      renderGenCounts(genMap);
+      if (state.activeTab === 'tree') renderTree(genMap);
+      if (state.activeTab === 'table') renderTable(genMap);
       if (state.activeTab === 'links') renderLinks();
-    }
-
-    function populateLinkSelects() {
-      const opts = state.members.map(m => `<option value="${m.ID}">${m.FULL_NAME} (${m.ID})</option>`).join('');
-      document.getElementById('linkFrom').innerHTML = opts;
-      document.getElementById('linkTo').innerHTML = opts;
-      document.getElementById('r_ANCHOR').innerHTML = opts;
     }
 
     function openMemberModal(member = null) {
@@ -299,13 +410,11 @@
         if (res.id) state.selectedId = res.id;
         closeModal('memberModal');
         await loadAll();
-      } catch (err) {
-        alert(err.message);
-      }
+      } catch (err) { alert(err.message); }
     }
 
     function openRelativeModal(anchorId = null) {
-      document.getElementById('r_ANCHOR').value = anchorId || state.selectedId || (state.members[0] && state.members[0].ID) || '';
+      document.getElementById('r_ANCHOR').value = anchorId || state.selectedId || (state.members[0]?.ID || '');
       document.getElementById('r_FULL_NAME').value = '';
       document.getElementById('r_HOUSE_NAME').value = '';
       document.getElementById('r_CITY_NATIVE_PLACE').value = '';
@@ -321,10 +430,8 @@
       const anchor = state.members.find(m => m.ID === anchorId);
       const branchEl = document.getElementById('r_BRANCH');
       const genderEl = document.getElementById('r_GENDER');
-
       if (role === 'FATHER') genderEl.value = 'Male';
       if (role === 'MOTHER') genderEl.value = 'Female';
-
       if (anchor) {
         if (role === 'SPOUSE') {
           branchEl.value = anchor.BRANCH === 'Groom' ? 'Bride' : anchor.BRANCH === 'Bride' ? 'Groom' : 'Both';
@@ -355,21 +462,16 @@
         state.selectedId = res.id;
         closeModal('relativeModal');
         await loadAll();
-      } catch (err) {
-        alert(err.message);
-      }
+      } catch (err) { alert(err.message); }
     }
 
     async function deleteMember(id, name) {
       if (!confirm(`Delete ${name} (${id}) and remove its links?`)) return;
-      setStatus(`Deleting ${name}...`);
       try {
         await apiPost({ action: 'delete', id });
         if (state.selectedId === id) state.selectedId = null;
         await loadAll();
-      } catch (err) {
-        alert(err.message);
-      }
+      } catch (err) { alert(err.message); }
     }
 
     async function createManualLink(e) {
@@ -378,14 +480,40 @@
       const toId = document.getElementById('linkTo').value;
       const relation = document.getElementById('linkRelation').value;
       const notes = document.getElementById('linkNotes').value.trim();
-      setStatus('Adding link...');
       try {
         await apiPost({ action: 'addLink', fromId, toId, relation, notes });
         document.getElementById('linkNotes').value = '';
         await loadAll();
-      } catch (err) {
-        alert(err.message);
-      }
+      } catch (err) { alert(err.message); }
+    }
+
+    function openEditLinkModal(linkId) {
+      const l = state.links.find(x => x.LINK_ID === linkId);
+      if (!l) return;
+      document.getElementById('edit_LINK_ID').value = l.LINK_ID;
+      document.getElementById('edit_FROM_ID').value = l.FROM_ID;
+      document.getElementById('edit_TO_ID').value = l.TO_ID;
+      document.getElementById('edit_RELATION').value = l.RELATION;
+      document.getElementById('edit_NOTES').value = l.NOTES || '';
+      document.getElementById('linkModal').classList.remove('hidden');
+    }
+
+    async function saveEditedLink(e) {
+      e.preventDefault();
+      const payload = {
+        action: 'updateLink',
+        linkId: document.getElementById('edit_LINK_ID').value,
+        fromId: document.getElementById('edit_FROM_ID').value,
+        toId: document.getElementById('edit_TO_ID').value,
+        relation: document.getElementById('edit_RELATION').value,
+        notes: document.getElementById('edit_NOTES').value.trim()
+      };
+      setStatus('Updating relationship...');
+      try {
+        await apiPost(payload);
+        closeModal('linkModal');
+        await loadAll();
+      } catch (err) { alert(err.message); }
     }
 
     async function deleteLink(linkId) {
@@ -393,27 +521,27 @@
       try {
         await apiPost({ action: 'deleteLink', linkId });
         await loadAll();
-      } catch (err) {
-        alert(err.message);
-      }
+      } catch (err) { alert(err.message); }
     }
 
-    function renderTable() {
+    function renderTable(genMap) {
+      const refId = document.getElementById('relRefSelect').value;
       const list = getFilteredMembers();
       document.getElementById('tableBody').innerHTML = list.map(m => `
         <tr class="hover:bg-slate-50">
           <td class="px-4 py-3 font-mono text-xs text-slate-500">${m.ID}</td>
+          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-medium">Gen ${genMap.get(m.ID) || 1}</span></td>
           <td class="px-4 py-3"><div class="font-medium">${m.FULL_NAME}</div><div class="text-xs text-slate-500">${m.HOUSE_NAME || ''}</div></td>
+          <td class="px-4 py-3 text-xs text-slate-600">${getRelationLabel(m.ID, refId, genMap)}</td>
           <td class="px-4 py-3 text-xs">${m.BRANCH || '-'}</td>
           <td class="px-4 py-3 text-xs">${m.LIVING_STATUS || '-'}</td>
-          <td class="px-4 py-3 text-xs">${m.CITY_NATIVE_PLACE || '-'}</td>
           <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap text-xs">
             <button onclick="openRelativeModal('${m.ID}')" class="text-emerald-700 hover:underline">+ Relative</button>
             <button onclick="openMemberModal(state.members.find(x=>x.ID==='${m.ID}'))" class="text-indigo-600 hover:underline">Edit</button>
             <button onclick="deleteMember('${m.ID}', ${JSON.stringify(m.FULL_NAME)})" class="text-rose-600 hover:underline">Delete</button>
           </td>
         </tr>
-      `).join('') || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No members match filter.</td></tr>`;
+      `).join('') || `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No members match filter.</td></tr>`;
     }
 
     function renderLinks() {
@@ -428,7 +556,10 @@
           <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-mono">${l.RELATION}</span></td>
           <td class="px-4 py-3">${nameOf(l.TO_ID)}</td>
           <td class="px-4 py-3 text-xs text-slate-500">${l.NOTES || ''}</td>
-          <td class="px-4 py-3 text-right"><button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-600 hover:underline text-xs">Remove</button></td>
+          <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap text-xs">
+            <button onclick="openEditLinkModal('${l.LINK_ID}')" class="text-indigo-600 hover:underline">Edit</button>
+            <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-600 hover:underline">Remove</button>
+          </td>
         </tr>
       `).join('') || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No relationships yet.</td></tr>`;
     }
@@ -440,23 +571,20 @@
         panel.innerHTML = `<h2 class="text-sm font-semibold mb-2">Selected Member</h2><p class="text-xs text-slate-400">No member selected.</p>`;
         return;
       }
+      const genMap = computeGenerations();
+      const refId = document.getElementById('relRefSelect').value;
       const rels = state.links.filter(l => l.FROM_ID === m.ID || l.TO_ID === m.ID);
       const nameOf = id => (state.members.find(x => x.ID === id) || {}).FULL_NAME || id;
 
       panel.innerHTML = `
         <div class="flex items-start justify-between gap-2 mb-3">
           <div>
-            <span class="text-[11px] font-mono text-slate-400">${m.ID}</span>
+            <span class="text-[11px] font-mono text-slate-400">${m.ID} • Gen ${genMap.get(m.ID) || 1}</span>
             <h2 class="text-base font-bold text-slate-900">${m.FULL_NAME}</h2>
+            <p class="text-xs text-indigo-700 font-medium">${getRelationLabel(m.ID, refId, genMap)}</p>
             <p class="text-xs text-slate-500">${m.HOUSE_NAME || 'No house name'} • ${m.BRANCH || ''}</p>
           </div>
           <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100">${m.LIVING_STATUS || ''}</span>
-        </div>
-        <div class="text-xs space-y-1 text-slate-600 mb-4">
-          ${m.DOB ? `<div><strong>DOB:</strong> ${m.DOB} (${m.DOB_PRECISION || ''})</div>` : ''}
-          ${m.CITY_NATIVE_PLACE ? `<div><strong>Native:</strong> ${m.CITY_NATIVE_PLACE}</div>` : ''}
-          ${m.PHONE ? `<div><strong>Phone:</strong> ${m.PHONE}</div>` : ''}
-          ${m.NOTES ? `<div class="pt-1 text-slate-500">${m.NOTES}</div>` : ''}
         </div>
         <div class="flex flex-wrap gap-1.5 mb-4">
           <button onclick="openRelativeModal('${m.ID}')" class="bg-emerald-600 text-white px-2.5 py-1.5 rounded text-xs">+ Add Relative</button>
@@ -465,12 +593,15 @@
         </div>
         <div class="border-t pt-3">
           <div class="text-xs font-semibold text-slate-700 mb-2">Connections (${rels.length})</div>
-          <div class="space-y-1.5 max-h-48 overflow-y-auto">
+          <div class="space-y-1.5 max-h-56 overflow-y-auto">
             ${rels.map(l => {
               const other = l.FROM_ID === m.ID ? l.TO_ID : l.FROM_ID;
               return `<div class="flex items-center justify-between text-xs bg-slate-50 px-2 py-1.5 rounded">
                 <span><strong class="font-mono">${l.RELATION}</strong> → ${nameOf(other)}</span>
-                <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-500 hover:underline ml-2">×</button>
+                <span class="space-x-1.5 ml-2 whitespace-nowrap">
+                  <button onclick="openEditLinkModal('${l.LINK_ID}')" class="text-indigo-600 hover:underline">Edit</button>
+                  <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-500 hover:underline">×</button>
+                </span>
               </div>`;
             }).join('') || '<div class="text-xs text-slate-400">No links yet.</div>'}
           </div>
@@ -478,8 +609,7 @@
       `;
     }
 
-    // Graphical SVG Tree Layout (handles disconnected branches & cycles)
-    function renderTree() {
+    function renderTree(genMap) {
       const svg = document.getElementById('treeSvg');
       const filtered = new Set(getFilteredMembers().map(m => m.ID));
       const nodes = state.members.filter(m => filtered.has(m.ID));
@@ -488,41 +618,34 @@
         return;
       }
 
+      const refId = document.getElementById('relRefSelect').value;
       const idSet = new Set(nodes.map(n => n.ID));
       const parentEdges = state.links.filter(l => l.RELATION === 'PARENT_OF' && idSet.has(l.FROM_ID) && idSet.has(l.TO_ID));
       const spouseEdges = state.links.filter(l => l.RELATION === 'SPOUSE_OF' && idSet.has(l.FROM_ID) && idSet.has(l.TO_ID));
 
-      // Compute generation depth (parents higher up = smaller y)
-      const depth = new Map(nodes.map(n => [n.ID, 0]));
-      for (let iter = 0; iter < nodes.length + 1; iter++) {
-        let changed = false;
-        parentEdges.forEach(e => {
-          const pD = depth.get(e.FROM_ID);
-          const cD = depth.get(e.TO_ID);
-          if (cD <= pD) { depth.set(e.TO_ID, pD + 1); changed = true; }
-        });
-        spouseEdges.forEach(e => {
-          const a = depth.get(e.FROM_ID), b = depth.get(e.TO_ID);
-          const maxD = Math.max(a, b);
-          if (a !== maxD) { depth.set(e.FROM_ID, maxD); changed = true; }
-          if (b !== maxD) { depth.set(e.TO_ID, maxD); changed = true; }
-        });
-        if (!changed) break;
-      }
-
       const layers = new Map();
       nodes.forEach(n => {
-        const d = depth.get(n.ID) || 0;
-        if (!layers.has(d)) layers.set(d, []);
-        layers.get(d).push(n);
+        const g = genMap.get(n.ID) || 1;
+        if (!layers.has(g)) layers.set(g, []);
+        layers.get(g).push(n);
       });
 
-      const nodeW = 180, nodeH = 68, gapX = 36, gapY = 120;
+      const nodeW = 196, nodeH = 82, gapX = 28, gapY = 118;
       const pos = new Map();
-      [...layers.keys()].sort((a, b) => a - b).forEach(d => {
-        const row = layers.get(d);
+      const sortedGens = [...layers.keys()].sort((a, b) => a - b);
+
+      let railsSvg = '';
+      sortedGens.forEach(g => {
+        const row = layers.get(g);
+        const y = (g - 1) * (nodeH + gapY);
+        railsSvg += `
+          <g transform="translate(-95, ${y + 18})">
+            <rect width="78" height="24" rx="6" fill="#0f172a" />
+            <text x="39" y="16" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">GEN ${g} (${row.length})</text>
+          </g>
+        `;
         row.forEach((m, idx) => {
-          pos.set(m.ID, { x: idx * (nodeW + gapX), y: d * (nodeH + gapY) });
+          pos.set(m.ID, { x: idx * (nodeW + gapX), y });
         });
       });
 
@@ -536,49 +659,54 @@
         const x1 = a.x + nodeW / 2, y1 = a.y + nodeH;
         const x2 = b.x + nodeW / 2, y2 = b.y;
         const midY = (y1 + y2) / 2;
-        edgesSvg += `<path d="M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}" fill="none" stroke="#94a3b8" stroke-width="2" />`;
+        edgesSvg += `<path d="M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}" fill="none" stroke="#94a3b8" stroke-width="1.8" />`;
       });
 
       spouseEdges.forEach(e => {
         const a = pos.get(e.FROM_ID), b = pos.get(e.TO_ID);
         if (!a || !b) return;
-        edgesSvg += `<line x1="${a.x + nodeW}" y1="${a.y + nodeH / 2}" x2="${b.x}" y2="${b.y + nodeH / 2}" stroke="#d97706" stroke-width="2.5" stroke-dasharray="5 4" />`;
+        edgesSvg += `<line x1="${a.x + nodeW}" y1="${a.y + nodeH / 2}" x2="${b.x}" y2="${b.y + nodeH / 2}" stroke="#d97706" stroke-width="2.2" stroke-dasharray="5 4" />`;
       });
 
       let nodesSvg = '';
       nodes.forEach(m => {
         const p = pos.get(m.ID);
+        const g = genMap.get(m.ID) || 1;
+        const relText = getRelationLabel(m.ID, refId, genMap);
         const selected = m.ID === state.selectedId;
-        const esc = s => String(s || '').replace(/&/g, '&').replace(/</g, '<');
+
         nodesSvg += `
           <g transform="translate(${p.x}, ${p.y})" onclick="selectNode('${m.ID}')" class="cursor-pointer">
             <rect width="${nodeW}" height="${nodeH}" rx="10" fill="${branchBg(m.BRANCH)}"
               stroke="${selected ? '#0f172a' : branchStroke(m.BRANCH)}" stroke-width="${selected ? 3 : 1.75}" />
-            <text x="12" y="24" font-size="13" font-weight="700" fill="#0f172a">${esc(m.FULL_NAME)}</text>
-            <text x="12" y="42" font-size="11" fill="#475569">${esc(m.HOUSE_NAME || m.BRANCH || '')}</text>
-            <text x="12" y="58" font-size="10" fill="#64748b">${esc(m.ID)} • ${esc(m.LIVING_STATUS || '')}</text>
+            <text x="10" y="20" font-size="12.5" font-weight="700" fill="#0f172a">${esc(m.FULL_NAME)}</text>
+            <rect x="${nodeW - 54}" y="8" width="44" height="16" rx="4" fill="#0f172a" opacity="0.85" />
+            <text x="${nodeW - 32}" y="19" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">G${g}</text>
+            <text x="10" y="38" font-size="10.5" fill="#475569">${esc(m.HOUSE_NAME || m.BRANCH || '')}</text>
+            <text x="10" y="54" font-size="9.5" fill="#64748b">${esc(m.ID)} • ${esc(m.LIVING_STATUS || '')}</text>
+            <text x="10" y="71" font-size="9" font-style="italic" fill="#334155">${esc(relText)}</text>
           </g>
         `;
       });
 
-      svg.innerHTML = `<g id="treeViewport" transform="translate(${state.pan.x}, ${state.pan.y}) scale(${state.zoom})">${edgesSvg}${nodesSvg}</g>`;
+      svg.innerHTML = `<g id="treeViewport" transform="translate(${state.pan.x}, ${state.pan.y}) scale(${state.zoom})">${railsSvg}${edgesSvg}${nodesSvg}</g>`;
     }
 
     function selectNode(id) {
       state.selectedId = id;
       renderInspector();
-      renderTree();
+      renderCurrentView();
     }
 
     function zoomTree(delta) {
       state.zoom = Math.max(0.35, Math.min(2, +(state.zoom + delta).toFixed(2)));
-      renderTree();
+      renderCurrentView();
     }
 
     function resetView() {
-      state.pan = { x: 40, y: 40 };
+      state.pan = { x: 110, y: 40 };
       state.zoom = 1;
-      renderTree();
+      renderCurrentView();
     }
 
     function exportSVG() {
@@ -592,7 +720,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // Pan interactions
     (function setupPan() {
       const container = document.getElementById('treeContainer');
       let dragging = false, startX = 0, startY = 0;
