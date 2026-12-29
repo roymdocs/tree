@@ -1,42 +1,82 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Family Tree Member Manager</title>
+  <title>Family Heritage Manager & Tree</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .tree-canvas { background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 20px 20px; }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen">
-  <div class="max-w-6xl mx-auto p-4 md:p-8">
-    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+  <div class="max-w-7xl mx-auto p-4 md:p-6">
+    <!-- Top Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-5">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Family Heritage Manager</h1>
-        <p class="text-sm text-slate-500">Add, edit, and delete members synced directly with Google Sheets.</p>
+        <p class="text-sm text-slate-500">Two families, one connected tree — synced with Google Sheets.</p>
       </div>
-      <div class="flex gap-2">
-        <button onclick="openModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Member</button>
-        <button onclick="loadMembers()" class="bg-white border border-slate-300 hover:bg-slate-100 px-3 py-2 rounded-lg text-sm">Refresh</button>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="openMemberModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Member</button>
+        <button onclick="openRelativeModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Relative</button>
+        <button onclick="loadAll()" class="bg-white border border-slate-300 hover:bg-slate-100 px-3 py-2 rounded-lg text-sm">Refresh</button>
       </div>
     </header>
 
-    <!-- Search & Branch Filter -->
-    <div class="flex flex-col sm:flex-row gap-3 mb-4">
-      <input id="searchInput" oninput="renderTable()" type="text" placeholder="Search name, house name, native place..."
-        class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-      <select id="branchFilter" onchange="renderTable()"
-        class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
-        <option value="">All Branches</option>
-        <option value="Groom">Groom's Family</option>
-        <option value="Bride">Bride's Family</option>
-        <option value="Both">Both / Common</option>
-      </select>
+    <!-- View Tabs & Filters -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+      <div class="inline-flex bg-white border border-slate-200 rounded-lg p-1 self-start">
+        <button id="tab-tree" onclick="switchTab('tree')" class="px-4 py-1.5 rounded-md text-sm font-medium bg-slate-900 text-white">Tree View</button>
+        <button id="tab-table" onclick="switchTab('table')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Members Table</button>
+        <button id="tab-links" onclick="switchTab('links')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Relationships</button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="searchInput" oninput="renderCurrentView()" type="text" placeholder="Search name, house, ID, place..."
+          class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm w-full sm:w-64" />
+        <select id="branchFilter" onchange="renderCurrentView()" class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+          <option value="">All Branches</option>
+          <option value="Groom">Groom's Family</option>
+          <option value="Bride">Bride's Family</option>
+          <option value="Both">Both / Common</option>
+        </select>
+      </div>
     </div>
 
     <div id="statusBar" class="text-xs text-slate-500 mb-3">Ready.</div>
 
-    <!-- Members Table -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+    <!-- TREE VIEW -->
+    <section id="view-tree" class="grid grid-cols-1 xl:grid-cols-4 gap-4">
+      <div class="xl:col-span-3 bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200 bg-slate-50 text-xs">
+          <div class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-indigo-500 inline-block"></span> Groom</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span> Bride</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-500 inline-block"></span> Both</span>
+            <span class="text-slate-400">Drag canvas to pan • Click node to inspect</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="zoomTree(0.15)" class="px-2 py-1 border rounded bg-white hover:bg-slate-100">+</button>
+            <button onclick="zoomTree(-0.15)" class="px-2 py-1 border rounded bg-white hover:bg-slate-100">-</button>
+            <button onclick="resetView()" class="px-2 py-1 border rounded bg-white hover:bg-slate-100">Reset</button>
+            <button onclick="exportSVG()" class="px-2 py-1 border rounded bg-white hover:bg-slate-100">Export SVG</button>
+          </div>
+        </div>
+        <div id="treeContainer" class="tree-canvas relative h-[560px] overflow-hidden cursor-grab active:cursor-grabbing">
+          <svg id="treeSvg" class="w-full h-full"></svg>
+        </div>
+      </div>
+
+      <!-- Inspector Panel -->
+      <aside id="inspectorPanel" class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm h-fit">
+        <h2 class="text-sm font-semibold text-slate-900 mb-2">Selected Member</h2>
+        <p class="text-xs text-slate-400">Click any person in the tree to view details, add relatives, or manage links.</p>
+      </aside>
+    </section>
+
+    <!-- TABLE VIEW -->
+    <section id="view-table" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
       <table class="w-full text-left text-sm">
         <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
           <tr>
@@ -44,230 +84,534 @@
             <th class="px-4 py-3">Name / House</th>
             <th class="px-4 py-3">Branch</th>
             <th class="px-4 py-3">Status</th>
-            <th class="px-4 py-3">Contact</th>
             <th class="px-4 py-3">Native Place</th>
             <th class="px-4 py-3 text-right">Actions</th>
           </tr>
         </thead>
         <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
       </table>
-    </div>
+    </section>
+
+    <!-- LINKS VIEW -->
+    <section id="view-links" class="hidden space-y-4">
+      <form onsubmit="createManualLink(event)" class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 text-sm">
+        <select id="linkFrom" required class="border rounded-lg px-3 py-2"></select>
+        <select id="linkRelation" class="border rounded-lg px-3 py-2">
+          <option value="PARENT_OF">PARENT_OF (From → To)</option>
+          <option value="SPOUSE_OF">SPOUSE_OF (Bridge)</option>
+          <option value="SIBLING_OF">SIBLING_OF</option>
+          <option value="GUARDIAN_OF">GUARDIAN_OF</option>
+        </select>
+        <select id="linkTo" required class="border rounded-lg px-3 py-2"></select>
+        <input id="linkNotes" placeholder="Notes (optional)" class="border rounded-lg px-3 py-2" />
+        <button type="submit" class="bg-slate-900 text-white rounded-lg px-4 py-2 hover:bg-slate-800">Add Link</button>
+      </form>
+
+      <div class="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
+            <tr>
+              <th class="px-4 py-3">Link ID</th>
+              <th class="px-4 py-3">From</th>
+              <th class="px-4 py-3">Relation</th>
+              <th class="px-4 py-3">To</th>
+              <th class="px-4 py-3">Notes</th>
+              <th class="px-4 py-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="linksBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
   </div>
 
-  <!-- Add / Edit Modal -->
+  <!-- ADD / EDIT MEMBER MODAL -->
   <div id="memberModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50">
     <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
       <div class="flex justify-between items-center mb-4">
-        <h2 id="modalTitle" class="text-lg font-semibold">Add Member</h2>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
+        <h2 id="memberModalTitle" class="text-lg font-semibold">Add Member</h2>
+        <button onclick="closeModal('memberModal')" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
       </div>
-      <form id="memberForm" onsubmit="saveMember(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-        <input type="hidden" id="f_ID" />
-        <div>
-          <label class="block text-slate-600 mb-1">Full Name *</label>
-          <input id="f_FULL_NAME" required class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">Branch</label>
-          <select id="f_BRANCH" class="w-full border rounded-lg px-3 py-2">
-            <option value="Groom">Groom</option>
-            <option value="Bride">Bride</option>
-            <option value="Both">Both</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">House Name</label>
-          <input id="f_HOUSE_NAME" class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">Maiden Name</label>
-          <input id="f_MAIDEN_NAME" class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">Gender</label>
-          <select id="f_GENDER" class="w-full border rounded-lg px-3 py-2">
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Other">Other / Not recorded</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">Living Status</label>
-          <select id="f_LIVING_STATUS" class="w-full border rounded-lg px-3 py-2">
-            <option value="Living">Living</option>
-            <option value="Deceased">Deceased</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">DOB (YYYY-MM-DD)</label>
-          <input id="f_DOB" type="date" class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">DOB Precision</label>
-          <select id="f_DOB_PRECISION" class="w-full border rounded-lg px-3 py-2">
-            <option value="EXACT">EXACT</option>
-            <option value="YEAR">YEAR</option>
-            <option value="UNKNOWN">UNKNOWN</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">Phone</label>
-          <input id="f_PHONE" class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">Email</label>
-          <input id="f_EMAIL" type="email" class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">City / Native Place</label>
-          <input id="f_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div>
-          <label class="block text-slate-600 mb-1">Occupation / Education</label>
-          <input id="f_OCCUPATION_EDU" class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div class="sm:col-span-2">
-          <label class="block text-slate-600 mb-1">Photo URL</label>
-          <input id="f_PHOTO_URL" type="url" class="w-full border rounded-lg px-3 py-2" />
-        </div>
-        <div class="sm:col-span-2">
-          <label class="block text-slate-600 mb-1">Notes</label>
-          <textarea id="f_NOTES" rows="2" class="w-full border rounded-lg px-3 py-2"></textarea>
-        </div>
+      <form id="memberForm" onsubmit="saveMember(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <input type="hidden" id="m_ID" />
+        <div><label class="block text-slate-600 mb-1">Full Name *</label><input id="m_FULL_NAME" required class="w-full border rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-slate-600 mb-1">Branch</label><select id="m_BRANCH" class="w-full border rounded-lg px-3 py-2"><option>Groom</option><option>Bride</option><option>Both</option></select></div>
+        <div><label class="block text-slate-600 mb-1">House Name</label><input id="m_HOUSE_NAME" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-slate-600 mb-1">Maiden Name</label><input id="m_MAIDEN_NAME" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-slate-600 mb-1">Gender</label><select id="m_GENDER" class="w-full border rounded-lg px-3 py-2"><option>Male</option><option>Female</option><option>Other</option></select></div>
+        <div><label class="block text-slate-600 mb-1">Living Status</label><select id="m_LIVING_STATUS" class="w-full border rounded-lg px-3 py-2"><option>Living</option><option>Deceased</option></select></div>
+        <div><label class="block text-slate-600 mb-1">DOB</label><input id="m_DOB" type="date" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-slate-600 mb-1">DOB Precision</label><select id="m_DOB_PRECISION" class="w-full border rounded-lg px-3 py-2"><option>EXACT</option><option>YEAR</option><option>UNKNOWN</option></select></div>
+        <div><label class="block text-slate-600 mb-1">Phone</label><input id="m_PHONE" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-slate-600 mb-1">Email</label><input id="m_EMAIL" type="email" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-slate-600 mb-1">City / Native Place</label><input id="m_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-slate-600 mb-1">Occupation / Education</label><input id="m_OCCUPATION_EDU" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Photo URL</label><input id="m_PHOTO_URL" type="url" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Notes</label><textarea id="m_NOTES" rows="2" class="w-full border rounded-lg px-3 py-2"></textarea></div>
         <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg hover:bg-slate-50">Cancel</button>
-          <button type="submit" id="saveBtn" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save Member</button>
+          <button type="button" onclick="closeModal('memberModal')" class="px-4 py-2 border rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD RELATIVE MODAL -->
+  <div id="relativeModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-semibold">Add Relative & Link to Tree</h2>
+        <button onclick="closeModal('relativeModal')" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
+      </div>
+      <form onsubmit="saveRelative(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        <div>
+          <label class="block text-slate-600 mb-1">Anchor Person *</label>
+          <select id="r_ANCHOR" required class="w-full border rounded-lg px-3 py-2"></select>
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">Relationship Role *</label>
+          <select id="r_ROLE" onchange="syncRelativeDefaults()" class="w-full border rounded-lg px-3 py-2">
+            <option value="FATHER">Father (Parent)</option>
+            <option value="MOTHER">Mother (Parent)</option>
+            <option value="SPOUSE">Spouse (Bridges Families)</option>
+            <option value="CHILD">Child</option>
+            <option value="SIBLING">Sibling</option>
+          </select>
+        </div>
+        <div><label class="block text-slate-600 mb-1">Full Name *</label><input id="r_FULL_NAME" required class="w-full border rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-slate-600 mb-1">Branch</label><select id="r_BRANCH" class="w-full border rounded-lg px-3 py-2"><option>Groom</option><option>Bride</option><option>Both</option></select></div>
+        <div><label class="block text-slate-600 mb-1">House Name</label><input id="r_HOUSE_NAME" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div><label class="block text-slate-600 mb-1">Gender</label><select id="r_GENDER" class="w-full border rounded-lg px-3 py-2"><option>Male</option><option>Female</option><option>Other</option></select></div>
+        <div><label class="block text-slate-600 mb-1">Living Status</label><select id="r_LIVING_STATUS" class="w-full border rounded-lg px-3 py-2"><option>Living</option><option>Deceased</option></select></div>
+        <div><label class="block text-slate-600 mb-1">Native Place</label><input id="r_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Notes</label><input id="r_NOTES" class="w-full border rounded-lg px-3 py-2" /></div>
+        <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('relativeModal')" class="px-4 py-2 border rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">Create & Link</button>
         </div>
       </form>
     </div>
   </div>
 
   <script>
-    // Replace with your deployed Google Apps Script Web App URL
-    const API_URL = 'https://script.google.com/macros/s/AKfycbxh4sfTuPGXZTNpaRbRqbVZCo8D1ACNDGAhmPh3ZwlCwUDt5WJfECk1jcCui3jQz5kkMA/exec';
-    const FIELDS = [
+    const API_URL = 'YOUR_APPS_SCRIPT_WEB_APP_URL';
+    const MEMBER_FIELDS = [
       'ID', 'BRANCH', 'FULL_NAME', 'HOUSE_NAME', 'MAIDEN_NAME', 'GENDER',
       'DOB', 'DOB_PRECISION', 'LIVING_STATUS', 'PHONE', 'EMAIL',
       'CITY_NATIVE_PLACE', 'OCCUPATION_EDU', 'PHOTO_URL', 'NOTES'
     ];
-    let members = [];
+
+    let state = {
+      members: [],
+      links: [],
+      activeTab: 'tree',
+      selectedId: null,
+      pan: { x: 40, y: 40 },
+      zoom: 1
+    };
 
     const setStatus = (msg) => document.getElementById('statusBar').textContent = msg;
+    const closeModal = (id) => document.getElementById(id).classList.add('hidden');
 
-    async function loadMembers() {
-      setStatus('Loading members...');
+    async function apiPost(payload) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Request failed');
+      return json;
+    }
+
+    async function loadAll() {
+      setStatus('Loading members and relationships...');
       try {
         const res = await fetch(`${API_URL}?action=list`);
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || 'Failed to load');
-        members = json.rows || [];
-        renderTable();
-        setStatus(`Loaded ${members.length} member(s).`);
+        state.members = json.members || json.rows || [];
+        state.links = json.links || [];
+        if (!state.selectedId && state.members.length) state.selectedId = state.members[0].ID;
+        populateLinkSelects();
+        renderCurrentView();
+        renderInspector();
+        setStatus(`Loaded ${state.members.length} members and ${state.links.length} links.`);
       } catch (err) {
         setStatus(`Error: ${err.message}`);
       }
     }
 
-    function renderTable() {
-      const q = document.getElementById('searchInput').value.toLowerCase();
-      const b = document.getElementById('branchFilter').value;
-      const filtered = members.filter(m => {
-        const matchesBranch = !b || m.BRANCH === b;
-        const hay = `${m.FULL_NAME} ${m.HOUSE_NAME} ${m.CITY_NATIVE_PLACE} ${m.PHONE} ${m.ID}`.toLowerCase();
-        return matchesBranch && hay.includes(q);
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['tree', 'table', 'links'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        btn.className = t === tab
+          ? 'px-4 py-1.5 rounded-md text-sm font-medium bg-slate-900 text-white'
+          : 'px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900';
       });
-
-      const tbody = document.getElementById('tableBody');
-      if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No members found.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = filtered.map(m => `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 font-mono text-xs text-slate-500">${m.ID || ''}</td>
-          <td class="px-4 py-3">
-            <div class="font-medium text-slate-900">${m.FULL_NAME || ''}</div>
-            ${m.HOUSE_NAME ? `<div class="text-xs text-slate-500">${m.HOUSE_NAME}</div>` : ''}
-          </td>
-          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs bg-indigo-50 text-indigo-700">${m.BRANCH || '-'}</span></td>
-          <td class="px-4 py-3 text-xs">${m.LIVING_STATUS || '-'}</td>
-          <td class="px-4 py-3 text-xs">${m.PHONE || m.EMAIL || '-'}</td>
-          <td class="px-4 py-3 text-xs">${m.CITY_NATIVE_PLACE || '-'}</td>
-          <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-            <button onclick='editMember(${JSON.stringify(m.ID)})' class="text-indigo-600 hover:underline text-xs">Edit</button>
-            <button onclick='deleteMember(${JSON.stringify(m.ID)}, ${JSON.stringify(m.FULL_NAME)})' class="text-rose-600 hover:underline text-xs">Delete</button>
-          </td>
-        </tr>
-      `).join('');
+      renderCurrentView();
     }
 
-    function openModal(data = null) {
+    function getFilteredMembers() {
+      const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      const b = document.getElementById('branchFilter').value;
+      return state.members.filter(m => {
+        const okBranch = !b || m.BRANCH === b;
+        const hay = `${m.ID} ${m.FULL_NAME} ${m.HOUSE_NAME} ${m.CITY_NATIVE_PLACE}`.toLowerCase();
+        return okBranch && (!q || hay.includes(q));
+      });
+    }
+
+    function renderCurrentView() {
+      if (state.activeTab === 'tree') renderTree();
+      if (state.activeTab === 'table') renderTable();
+      if (state.activeTab === 'links') renderLinks();
+    }
+
+    function populateLinkSelects() {
+      const opts = state.members.map(m => `<option value="${m.ID}">${m.FULL_NAME} (${m.ID})</option>`).join('');
+      document.getElementById('linkFrom').innerHTML = opts;
+      document.getElementById('linkTo').innerHTML = opts;
+      document.getElementById('r_ANCHOR').innerHTML = opts;
+    }
+
+    function openMemberModal(member = null) {
       document.getElementById('memberForm').reset();
-      document.getElementById('modalTitle').textContent = data ? `Edit ${data.FULL_NAME}` : 'Add Member';
-      FIELDS.forEach(f => {
-        const el = document.getElementById('f_' + f);
-        if (el) el.value = data ? (data[f] || '') : (f === 'BRANCH' ? 'Groom' : f === 'LIVING_STATUS' ? 'Living' : f === 'DOB_PRECISION' ? 'EXACT' : '');
+      document.getElementById('memberModalTitle').textContent = member ? `Edit ${member.FULL_NAME}` : 'Add Member';
+      MEMBER_FIELDS.forEach(f => {
+        const el = document.getElementById('m_' + f);
+        if (el) el.value = member ? (member[f] || '') : (f === 'BRANCH' ? 'Groom' : f === 'LIVING_STATUS' ? 'Living' : f === 'DOB_PRECISION' ? 'EXACT' : '');
       });
       document.getElementById('memberModal').classList.remove('hidden');
-    }
-
-    function closeModal() {
-      document.getElementById('memberModal').classList.add('hidden');
-    }
-
-    function editMember(id) {
-      const m = members.find(x => x.ID === id);
-      if (m) openModal(m);
     }
 
     async function saveMember(e) {
       e.preventDefault();
       const data = {};
-      FIELDS.forEach(f => { data[f] = document.getElementById('f_' + f).value.trim(); });
+      MEMBER_FIELDS.forEach(f => { data[f] = document.getElementById('m_' + f).value.trim(); });
       const action = data.ID ? 'update' : 'add';
-
-      const btn = document.getElementById('saveBtn');
-      btn.disabled = true;
       setStatus(action === 'add' ? 'Adding member...' : 'Updating member...');
-
       try {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action, data })
-        });
-        const json = await res.json();
-        if (!json.ok) throw new Error(json.error || 'Save failed');
-        closeModal();
-        await loadMembers();
+        const res = await apiPost({ action, data });
+        if (res.id) state.selectedId = res.id;
+        closeModal('memberModal');
+        await loadAll();
       } catch (err) {
-        alert('Error: ' + err.message);
-        setStatus('Save failed.');
-      } finally {
-        btn.disabled = false;
+        alert(err.message);
+      }
+    }
+
+    function openRelativeModal(anchorId = null) {
+      document.getElementById('r_ANCHOR').value = anchorId || state.selectedId || (state.members[0] && state.members[0].ID) || '';
+      document.getElementById('r_FULL_NAME').value = '';
+      document.getElementById('r_HOUSE_NAME').value = '';
+      document.getElementById('r_CITY_NATIVE_PLACE').value = '';
+      document.getElementById('r_NOTES').value = '';
+      document.getElementById('r_ROLE').value = 'FATHER';
+      syncRelativeDefaults();
+      document.getElementById('relativeModal').classList.remove('hidden');
+    }
+
+    function syncRelativeDefaults() {
+      const anchorId = document.getElementById('r_ANCHOR').value;
+      const role = document.getElementById('r_ROLE').value;
+      const anchor = state.members.find(m => m.ID === anchorId);
+      const branchEl = document.getElementById('r_BRANCH');
+      const genderEl = document.getElementById('r_GENDER');
+
+      if (role === 'FATHER') genderEl.value = 'Male';
+      if (role === 'MOTHER') genderEl.value = 'Female';
+
+      if (anchor) {
+        if (role === 'SPOUSE') {
+          branchEl.value = anchor.BRANCH === 'Groom' ? 'Bride' : anchor.BRANCH === 'Bride' ? 'Groom' : 'Both';
+          genderEl.value = anchor.GENDER === 'Male' ? 'Female' : 'Male';
+        } else {
+          branchEl.value = anchor.BRANCH || 'Groom';
+        }
+      }
+    }
+
+    async function saveRelative(e) {
+      e.preventDefault();
+      const anchorId = document.getElementById('r_ANCHOR').value;
+      const role = document.getElementById('r_ROLE').value;
+      const data = {
+        BRANCH: document.getElementById('r_BRANCH').value,
+        FULL_NAME: document.getElementById('r_FULL_NAME').value.trim(),
+        HOUSE_NAME: document.getElementById('r_HOUSE_NAME').value.trim(),
+        GENDER: document.getElementById('r_GENDER').value,
+        LIVING_STATUS: document.getElementById('r_LIVING_STATUS').value,
+        DOB_PRECISION: 'YEAR',
+        CITY_NATIVE_PLACE: document.getElementById('r_CITY_NATIVE_PLACE').value.trim(),
+        NOTES: document.getElementById('r_NOTES').value.trim()
+      };
+      setStatus('Creating relative and linking...');
+      try {
+        const res = await apiPost({ action: 'addRelative', anchorId, role, data });
+        state.selectedId = res.id;
+        closeModal('relativeModal');
+        await loadAll();
+      } catch (err) {
+        alert(err.message);
       }
     }
 
     async function deleteMember(id, name) {
-      if (!confirm(`Delete ${name} (${id}) from the sheet? This cannot be undone.`)) return;
+      if (!confirm(`Delete ${name} (${id}) and remove its links?`)) return;
       setStatus(`Deleting ${name}...`);
       try {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'delete', id })
-        });
-        const json = await res.json();
-        if (!json.ok) throw new Error(json.error || 'Delete failed');
-        await loadMembers();
+        await apiPost({ action: 'delete', id });
+        if (state.selectedId === id) state.selectedId = null;
+        await loadAll();
       } catch (err) {
-        alert('Error: ' + err.message);
-        setStatus('Delete failed.');
+        alert(err.message);
       }
     }
 
-    loadMembers();
+    async function createManualLink(e) {
+      e.preventDefault();
+      const fromId = document.getElementById('linkFrom').value;
+      const toId = document.getElementById('linkTo').value;
+      const relation = document.getElementById('linkRelation').value;
+      const notes = document.getElementById('linkNotes').value.trim();
+      setStatus('Adding link...');
+      try {
+        await apiPost({ action: 'addLink', fromId, toId, relation, notes });
+        document.getElementById('linkNotes').value = '';
+        await loadAll();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function deleteLink(linkId) {
+      if (!confirm(`Remove link ${linkId}?`)) return;
+      try {
+        await apiPost({ action: 'deleteLink', linkId });
+        await loadAll();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function renderTable() {
+      const list = getFilteredMembers();
+      document.getElementById('tableBody').innerHTML = list.map(m => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-mono text-xs text-slate-500">${m.ID}</td>
+          <td class="px-4 py-3"><div class="font-medium">${m.FULL_NAME}</div><div class="text-xs text-slate-500">${m.HOUSE_NAME || ''}</div></td>
+          <td class="px-4 py-3 text-xs">${m.BRANCH || '-'}</td>
+          <td class="px-4 py-3 text-xs">${m.LIVING_STATUS || '-'}</td>
+          <td class="px-4 py-3 text-xs">${m.CITY_NATIVE_PLACE || '-'}</td>
+          <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap text-xs">
+            <button onclick="openRelativeModal('${m.ID}')" class="text-emerald-700 hover:underline">+ Relative</button>
+            <button onclick="openMemberModal(state.members.find(x=>x.ID==='${m.ID}'))" class="text-indigo-600 hover:underline">Edit</button>
+            <button onclick="deleteMember('${m.ID}', ${JSON.stringify(m.FULL_NAME)})" class="text-rose-600 hover:underline">Delete</button>
+          </td>
+        </tr>
+      `).join('') || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No members match filter.</td></tr>`;
+    }
+
+    function renderLinks() {
+      const nameOf = id => {
+        const m = state.members.find(x => x.ID === id);
+        return m ? `${m.FULL_NAME} (${id})` : id;
+      };
+      document.getElementById('linksBody').innerHTML = state.links.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-mono text-xs">${l.LINK_ID}</td>
+          <td class="px-4 py-3">${nameOf(l.FROM_ID)}</td>
+          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-mono">${l.RELATION}</span></td>
+          <td class="px-4 py-3">${nameOf(l.TO_ID)}</td>
+          <td class="px-4 py-3 text-xs text-slate-500">${l.NOTES || ''}</td>
+          <td class="px-4 py-3 text-right"><button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-600 hover:underline text-xs">Remove</button></td>
+        </tr>
+      `).join('') || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No relationships yet.</td></tr>`;
+    }
+
+    function renderInspector() {
+      const panel = document.getElementById('inspectorPanel');
+      const m = state.members.find(x => x.ID === state.selectedId);
+      if (!m) {
+        panel.innerHTML = `<h2 class="text-sm font-semibold mb-2">Selected Member</h2><p class="text-xs text-slate-400">No member selected.</p>`;
+        return;
+      }
+      const rels = state.links.filter(l => l.FROM_ID === m.ID || l.TO_ID === m.ID);
+      const nameOf = id => (state.members.find(x => x.ID === id) || {}).FULL_NAME || id;
+
+      panel.innerHTML = `
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <span class="text-[11px] font-mono text-slate-400">${m.ID}</span>
+            <h2 class="text-base font-bold text-slate-900">${m.FULL_NAME}</h2>
+            <p class="text-xs text-slate-500">${m.HOUSE_NAME || 'No house name'} • ${m.BRANCH || ''}</p>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100">${m.LIVING_STATUS || ''}</span>
+        </div>
+        <div class="text-xs space-y-1 text-slate-600 mb-4">
+          ${m.DOB ? `<div><strong>DOB:</strong> ${m.DOB} (${m.DOB_PRECISION || ''})</div>` : ''}
+          ${m.CITY_NATIVE_PLACE ? `<div><strong>Native:</strong> ${m.CITY_NATIVE_PLACE}</div>` : ''}
+          ${m.PHONE ? `<div><strong>Phone:</strong> ${m.PHONE}</div>` : ''}
+          ${m.NOTES ? `<div class="pt-1 text-slate-500">${m.NOTES}</div>` : ''}
+        </div>
+        <div class="flex flex-wrap gap-1.5 mb-4">
+          <button onclick="openRelativeModal('${m.ID}')" class="bg-emerald-600 text-white px-2.5 py-1.5 rounded text-xs">+ Add Relative</button>
+          <button onclick="openMemberModal(state.members.find(x=>x.ID==='${m.ID}'))" class="border px-2.5 py-1.5 rounded text-xs hover:bg-slate-50">Edit</button>
+          <button onclick="deleteMember('${m.ID}', ${JSON.stringify(m.FULL_NAME)})" class="border border-rose-200 text-rose-600 px-2.5 py-1.5 rounded text-xs hover:bg-rose-50">Delete</button>
+        </div>
+        <div class="border-t pt-3">
+          <div class="text-xs font-semibold text-slate-700 mb-2">Connections (${rels.length})</div>
+          <div class="space-y-1.5 max-h-48 overflow-y-auto">
+            ${rels.map(l => {
+              const other = l.FROM_ID === m.ID ? l.TO_ID : l.FROM_ID;
+              return `<div class="flex items-center justify-between text-xs bg-slate-50 px-2 py-1.5 rounded">
+                <span><strong class="font-mono">${l.RELATION}</strong> → ${nameOf(other)}</span>
+                <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-500 hover:underline ml-2">×</button>
+              </div>`;
+            }).join('') || '<div class="text-xs text-slate-400">No links yet.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    // Graphical SVG Tree Layout (handles disconnected branches & cycles)
+    function renderTree() {
+      const svg = document.getElementById('treeSvg');
+      const filtered = new Set(getFilteredMembers().map(m => m.ID));
+      const nodes = state.members.filter(m => filtered.has(m.ID));
+      if (!nodes.length) {
+        svg.innerHTML = `<text x="60" y="80" fill="#94a3b8" font-size="14">No members to display.</text>`;
+        return;
+      }
+
+      const idSet = new Set(nodes.map(n => n.ID));
+      const parentEdges = state.links.filter(l => l.RELATION === 'PARENT_OF' && idSet.has(l.FROM_ID) && idSet.has(l.TO_ID));
+      const spouseEdges = state.links.filter(l => l.RELATION === 'SPOUSE_OF' && idSet.has(l.FROM_ID) && idSet.has(l.TO_ID));
+
+      // Compute generation depth (parents higher up = smaller y)
+      const depth = new Map(nodes.map(n => [n.ID, 0]));
+      for (let iter = 0; iter < nodes.length + 1; iter++) {
+        let changed = false;
+        parentEdges.forEach(e => {
+          const pD = depth.get(e.FROM_ID);
+          const cD = depth.get(e.TO_ID);
+          if (cD <= pD) { depth.set(e.TO_ID, pD + 1); changed = true; }
+        });
+        spouseEdges.forEach(e => {
+          const a = depth.get(e.FROM_ID), b = depth.get(e.TO_ID);
+          const maxD = Math.max(a, b);
+          if (a !== maxD) { depth.set(e.FROM_ID, maxD); changed = true; }
+          if (b !== maxD) { depth.set(e.TO_ID, maxD); changed = true; }
+        });
+        if (!changed) break;
+      }
+
+      const layers = new Map();
+      nodes.forEach(n => {
+        const d = depth.get(n.ID) || 0;
+        if (!layers.has(d)) layers.set(d, []);
+        layers.get(d).push(n);
+      });
+
+      const nodeW = 180, nodeH = 68, gapX = 36, gapY = 120;
+      const pos = new Map();
+      [...layers.keys()].sort((a, b) => a - b).forEach(d => {
+        const row = layers.get(d);
+        row.forEach((m, idx) => {
+          pos.set(m.ID, { x: idx * (nodeW + gapX), y: d * (nodeH + gapY) });
+        });
+      });
+
+      const branchStroke = b => b === 'Bride' ? '#e11d48' : b === 'Both' ? '#d97706' : '#4f46e5';
+      const branchBg = b => b === 'Bride' ? '#fff1f2' : b === 'Both' ? '#fffbeb' : '#eef2ff';
+
+      let edgesSvg = '';
+      parentEdges.forEach(e => {
+        const a = pos.get(e.FROM_ID), b = pos.get(e.TO_ID);
+        if (!a || !b) return;
+        const x1 = a.x + nodeW / 2, y1 = a.y + nodeH;
+        const x2 = b.x + nodeW / 2, y2 = b.y;
+        const midY = (y1 + y2) / 2;
+        edgesSvg += `<path d="M ${x1} ${y1} L ${x1} ${midY} L ${x2} ${midY} L ${x2} ${y2}" fill="none" stroke="#94a3b8" stroke-width="2" />`;
+      });
+
+      spouseEdges.forEach(e => {
+        const a = pos.get(e.FROM_ID), b = pos.get(e.TO_ID);
+        if (!a || !b) return;
+        edgesSvg += `<line x1="${a.x + nodeW}" y1="${a.y + nodeH / 2}" x2="${b.x}" y2="${b.y + nodeH / 2}" stroke="#d97706" stroke-width="2.5" stroke-dasharray="5 4" />`;
+      });
+
+      let nodesSvg = '';
+      nodes.forEach(m => {
+        const p = pos.get(m.ID);
+        const selected = m.ID === state.selectedId;
+        const esc = s => String(s || '').replace(/&/g, '&').replace(/</g, '<');
+        nodesSvg += `
+          <g transform="translate(${p.x}, ${p.y})" onclick="selectNode('${m.ID}')" class="cursor-pointer">
+            <rect width="${nodeW}" height="${nodeH}" rx="10" fill="${branchBg(m.BRANCH)}"
+              stroke="${selected ? '#0f172a' : branchStroke(m.BRANCH)}" stroke-width="${selected ? 3 : 1.75}" />
+            <text x="12" y="24" font-size="13" font-weight="700" fill="#0f172a">${esc(m.FULL_NAME)}</text>
+            <text x="12" y="42" font-size="11" fill="#475569">${esc(m.HOUSE_NAME || m.BRANCH || '')}</text>
+            <text x="12" y="58" font-size="10" fill="#64748b">${esc(m.ID)} • ${esc(m.LIVING_STATUS || '')}</text>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = `<g id="treeViewport" transform="translate(${state.pan.x}, ${state.pan.y}) scale(${state.zoom})">${edgesSvg}${nodesSvg}</g>`;
+    }
+
+    function selectNode(id) {
+      state.selectedId = id;
+      renderInspector();
+      renderTree();
+    }
+
+    function zoomTree(delta) {
+      state.zoom = Math.max(0.35, Math.min(2, +(state.zoom + delta).toFixed(2)));
+      renderTree();
+    }
+
+    function resetView() {
+      state.pan = { x: 40, y: 40 };
+      state.zoom = 1;
+      renderTree();
+    }
+
+    function exportSVG() {
+      const svg = document.getElementById('treeSvg');
+      const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'family-tree.svg';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Pan interactions
+    (function setupPan() {
+      const container = document.getElementById('treeContainer');
+      let dragging = false, startX = 0, startY = 0;
+      container.addEventListener('mousedown', e => {
+        if (e.target.closest('g')) return;
+        dragging = true;
+        startX = e.clientX - state.pan.x;
+        startY = e.clientY - state.pan.y;
+      });
+      window.addEventListener('mousemove', e => {
+        if (!dragging) return;
+        state.pan.x = e.clientX - startX;
+        state.pan.y = e.clientY - startY;
+        const vp = document.getElementById('treeViewport');
+        if (vp) vp.setAttribute('transform', `translate(${state.pan.x}, ${state.pan.y}) scale(${state.zoom})`);
+      });
+      window.addEventListener('mouseup', () => dragging = false);
+    })();
+
+    loadAll();
   </script>
 </body>
 </html>
