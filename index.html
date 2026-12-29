@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Tree Member Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <div class="max-w-6xl mx-auto p-4 md:p-8">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Family Heritage Manager</h1>
+        <p class="text-sm text-slate-500">Add, edit, and delete members synced directly with Google Sheets.</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="openModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Member</button>
+        <button onclick="loadMembers()" class="bg-white border border-slate-300 hover:bg-slate-100 px-3 py-2 rounded-lg text-sm">Refresh</button>
+      </div>
+    </header>
+
+    <!-- Search & Branch Filter -->
+    <div class="flex flex-col sm:flex-row gap-3 mb-4">
+      <input id="searchInput" oninput="renderTable()" type="text" placeholder="Search name, house name, native place..."
+        class="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      <select id="branchFilter" onchange="renderTable()"
+        class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm">
+        <option value="">All Branches</option>
+        <option value="Groom">Groom's Family</option>
+        <option value="Bride">Bride's Family</option>
+        <option value="Both">Both / Common</option>
+      </select>
+    </div>
+
+    <div id="statusBar" class="text-xs text-slate-500 mb-3">Ready.</div>
+
+    <!-- Members Table -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
+          <tr>
+            <th class="px-4 py-3">ID</th>
+            <th class="px-4 py-3">Name / House</th>
+            <th class="px-4 py-3">Branch</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Contact</th>
+            <th class="px-4 py-3">Native Place</th>
+            <th class="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Add / Edit Modal -->
+  <div id="memberModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+      <div class="flex justify-between items-center mb-4">
+        <h2 id="modalTitle" class="text-lg font-semibold">Add Member</h2>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
+      </div>
+      <form id="memberForm" onsubmit="saveMember(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+        <input type="hidden" id="f_ID" />
+        <div>
+          <label class="block text-slate-600 mb-1">Full Name *</label>
+          <input id="f_FULL_NAME" required class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">Branch</label>
+          <select id="f_BRANCH" class="w-full border rounded-lg px-3 py-2">
+            <option value="Groom">Groom</option>
+            <option value="Bride">Bride</option>
+            <option value="Both">Both</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">House Name</label>
+          <input id="f_HOUSE_NAME" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">Maiden Name</label>
+          <input id="f_MAIDEN_NAME" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">Gender</label>
+          <select id="f_GENDER" class="w-full border rounded-lg px-3 py-2">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other / Not recorded</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">Living Status</label>
+          <select id="f_LIVING_STATUS" class="w-full border rounded-lg px-3 py-2">
+            <option value="Living">Living</option>
+            <option value="Deceased">Deceased</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">DOB (YYYY-MM-DD)</label>
+          <input id="f_DOB" type="date" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">DOB Precision</label>
+          <select id="f_DOB_PRECISION" class="w-full border rounded-lg px-3 py-2">
+            <option value="EXACT">EXACT</option>
+            <option value="YEAR">YEAR</option>
+            <option value="UNKNOWN">UNKNOWN</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">Phone</label>
+          <input id="f_PHONE" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">Email</label>
+          <input id="f_EMAIL" type="email" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">City / Native Place</label>
+          <input id="f_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-slate-600 mb-1">Occupation / Education</label>
+          <input id="f_OCCUPATION_EDU" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-slate-600 mb-1">Photo URL</label>
+          <input id="f_PHOTO_URL" type="url" class="w-full border rounded-lg px-3 py-2" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block text-slate-600 mb-1">Notes</label>
+          <textarea id="f_NOTES" rows="2" class="w-full border rounded-lg px-3 py-2"></textarea>
+        </div>
+        <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal()" class="px-4 py-2 border rounded-lg hover:bg-slate-50">Cancel</button>
+          <button type="submit" id="saveBtn" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save Member</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Replace with your deployed Google Apps Script Web App URL
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxh4sfTuPGXZTNpaRbRqbVZCo8D1ACNDGAhmPh3ZwlCwUDt5WJfECk1jcCui3jQz5kkMA/exec';
+    const FIELDS = [
+      'ID', 'BRANCH', 'FULL_NAME', 'HOUSE_NAME', 'MAIDEN_NAME', 'GENDER',
+      'DOB', 'DOB_PRECISION', 'LIVING_STATUS', 'PHONE', 'EMAIL',
+      'CITY_NATIVE_PLACE', 'OCCUPATION_EDU', 'PHOTO_URL', 'NOTES'
+    ];
+    let members = [];
+
+    const setStatus = (msg) => document.getElementById('statusBar').textContent = msg;
+
+    async function loadMembers() {
+      setStatus('Loading members...');
+      try {
+        const res = await fetch(`${API_URL}?action=list`);
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Failed to load');
+        members = json.rows || [];
+        renderTable();
+        setStatus(`Loaded ${members.length} member(s).`);
+      } catch (err) {
+        setStatus(`Error: ${err.message}`);
+      }
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.toLowerCase();
+      const b = document.getElementById('branchFilter').value;
+      const filtered = members.filter(m => {
+        const matchesBranch = !b || m.BRANCH === b;
+        const hay = `${m.FULL_NAME} ${m.HOUSE_NAME} ${m.CITY_NATIVE_PLACE} ${m.PHONE} ${m.ID}`.toLowerCase();
+        return matchesBranch && hay.includes(q);
+      });
+
+      const tbody = document.getElementById('tableBody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No members found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(m => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 font-mono text-xs text-slate-500">${m.ID || ''}</td>
+          <td class="px-4 py-3">
+            <div class="font-medium text-slate-900">${m.FULL_NAME || ''}</div>
+            ${m.HOUSE_NAME ? `<div class="text-xs text-slate-500">${m.HOUSE_NAME}</div>` : ''}
+          </td>
+          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs bg-indigo-50 text-indigo-700">${m.BRANCH || '-'}</span></td>
+          <td class="px-4 py-3 text-xs">${m.LIVING_STATUS || '-'}</td>
+          <td class="px-4 py-3 text-xs">${m.PHONE || m.EMAIL || '-'}</td>
+          <td class="px-4 py-3 text-xs">${m.CITY_NATIVE_PLACE || '-'}</td>
+          <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+            <button onclick='editMember(${JSON.stringify(m.ID)})' class="text-indigo-600 hover:underline text-xs">Edit</button>
+            <button onclick='deleteMember(${JSON.stringify(m.ID)}, ${JSON.stringify(m.FULL_NAME)})' class="text-rose-600 hover:underline text-xs">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openModal(data = null) {
+      document.getElementById('memberForm').reset();
+      document.getElementById('modalTitle').textContent = data ? `Edit ${data.FULL_NAME}` : 'Add Member';
+      FIELDS.forEach(f => {
+        const el = document.getElementById('f_' + f);
+        if (el) el.value = data ? (data[f] || '') : (f === 'BRANCH' ? 'Groom' : f === 'LIVING_STATUS' ? 'Living' : f === 'DOB_PRECISION' ? 'EXACT' : '');
+      });
+      document.getElementById('memberModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('memberModal').classList.add('hidden');
+    }
+
+    function editMember(id) {
+      const m = members.find(x => x.ID === id);
+      if (m) openModal(m);
+    }
+
+    async function saveMember(e) {
+      e.preventDefault();
+      const data = {};
+      FIELDS.forEach(f => { data[f] = document.getElementById('f_' + f).value.trim(); });
+      const action = data.ID ? 'update' : 'add';
+
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true;
+      setStatus(action === 'add' ? 'Adding member...' : 'Updating member...');
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, data })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Save failed');
+        closeModal();
+        await loadMembers();
+      } catch (err) {
+        alert('Error: ' + err.message);
+        setStatus('Save failed.');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteMember(id, name) {
+      if (!confirm(`Delete ${name} (${id}) from the sheet? This cannot be undone.`)) return;
+      setStatus(`Deleting ${name}...`);
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', id })
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Delete failed');
+        await loadMembers();
+      } catch (err) {
+        alert('Error: ' + err.message);
+        setStatus('Delete failed.');
+      }
+    }
+
+    loadMembers();
+  </script>
+</body>
+</html>
