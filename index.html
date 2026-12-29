@@ -18,23 +18,25 @@
         <p class="text-sm text-slate-500">Two families, one connected tree — synced with Google Sheets.</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button onclick="openMemberModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Member</button>
-        <button onclick="openRelativeModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Relative</button>
+        <button onclick="openMemberEditor(null)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Member</button>
+        <button onclick="switchTab('add-relation')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Relation Page</button>
         <button onclick="loadAll()" class="bg-white border border-slate-300 hover:bg-slate-100 px-3 py-2 rounded-lg text-sm">Refresh</button>
       </div>
     </header>
 
     <!-- View Tabs & Filters -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
-      <div class="inline-flex bg-white border border-slate-200 rounded-lg p-1 self-start">
+      <div class="inline-flex flex-wrap bg-white border border-slate-200 rounded-lg p-1 self-start">
         <button id="tab-tree" onclick="switchTab('tree')" class="px-4 py-1.5 rounded-md text-sm font-medium bg-slate-900 text-white">Tree View</button>
         <button id="tab-table" onclick="switchTab('table')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Members Table</button>
         <button id="tab-links" onclick="switchTab('links')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Relationships</button>
+        <button id="tab-editor" onclick="switchTab('editor')" class="hidden px-4 py-1.5 rounded-md text-sm font-medium text-indigo-700 bg-indigo-50">Edit Member</button>
+        <button id="tab-add-relation" onclick="switchTab('add-relation')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Add Relation</button>
       </div>
 
       <div class="flex flex-wrap gap-2">
         <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5">
-          <span>Rel to:</span>
+          <span>Ref to:</span>
           <select id="relRefSelect" onchange="renderCurrentView()" class="bg-transparent font-medium text-slate-800 focus:outline-none"></select>
         </label>
         <input id="searchInput" oninput="renderCurrentView()" type="text" placeholder="Search name, house, ID, place..."
@@ -95,7 +97,7 @@
             <th class="px-4 py-3">ID</th>
             <th class="px-4 py-3">Gen</th>
             <th class="px-4 py-3">Name / House</th>
-            <th class="px-4 py-3">Relation</th>
+            <th class="px-4 py-3">Relation & Connections</th>
             <th class="px-4 py-3">Branch</th>
             <th class="px-4 py-3">Status</th>
             <th class="px-4 py-3 text-right">Actions</th>
@@ -105,7 +107,7 @@
       </table>
     </section>
 
-    <!-- LINKS VIEW -->
+    <!-- RELATIONSHIPS TAB (Standalone) -->
     <section id="view-links" class="hidden space-y-4">
       <form onsubmit="createManualLink(event)" class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 text-sm">
         <select id="linkFrom" required class="border rounded-lg px-3 py-2"></select>
@@ -136,78 +138,136 @@
         </table>
       </div>
     </section>
-  </div>
 
-  <!-- ADD / EDIT MEMBER MODAL -->
-  <div id="memberModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-      <div class="flex justify-between items-center mb-4">
-        <h2 id="memberModalTitle" class="text-lg font-semibold">Add Member</h2>
-        <button onclick="closeModal('memberModal')" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
-      </div>
-      <form id="memberForm" onsubmit="saveMember(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-        <input type="hidden" id="m_ID" />
-        <div><label class="block text-slate-600 mb-1">Full Name *</label><input id="m_FULL_NAME" required class="w-full border rounded-lg px-3 py-2" /></div>
-        <div><label class="block text-slate-600 mb-1">Branch</label><select id="m_BRANCH" class="w-full border rounded-lg px-3 py-2"><option>Groom</option><option>Bride</option><option>Both</option></select></div>
-        <div><label class="block text-slate-600 mb-1">House Name</label><input id="m_HOUSE_NAME" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div><label class="block text-slate-600 mb-1">Maiden Name</label><input id="m_MAIDEN_NAME" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div><label class="block text-slate-600 mb-1">Gender</label><select id="m_GENDER" class="w-full border rounded-lg px-3 py-2"><option>Male</option><option>Female</option><option>Other</option></select></div>
-        <div><label class="block text-slate-600 mb-1">Living Status</label><select id="m_LIVING_STATUS" class="w-full border rounded-lg px-3 py-2"><option>Living</option><option>Deceased</option></select></div>
-        <div><label class="block text-slate-600 mb-1">DOB</label><input id="m_DOB" type="date" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div><label class="block text-slate-600 mb-1">DOB Precision</label><select id="m_DOB_PRECISION" class="w-full border rounded-lg px-3 py-2"><option>EXACT</option><option>YEAR</option><option>UNKNOWN</option></select></div>
-        <div><label class="block text-slate-600 mb-1">Phone</label><input id="m_PHONE" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div><label class="block text-slate-600 mb-1">Email</label><input id="m_EMAIL" type="email" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div><label class="block text-slate-600 mb-1">City / Native Place</label><input id="m_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div><label class="block text-slate-600 mb-1">Occupation / Education</label><input id="m_OCCUPATION_EDU" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div class="sm:col-span-2">
-          <label class="block text-slate-600 mb-1">Photo URL (Drive share link or direct HTTPS image)</label>
-          <input id="m_PHOTO_URL" type="url" placeholder="https://drive.google.com/file/d/.../view or https://..." class="w-full border rounded-lg px-3 py-2" />
+    <!-- FULL-PAGE MEMBER EDITOR (Personal Details + Relationships Below) -->
+    <section id="view-editor" class="hidden space-y-6">
+      <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 id="editorTitle" class="text-xl font-bold text-slate-900">Edit Member</h2>
+            <p id="editorSubtitle" class="text-xs text-slate-500"></p>
+          </div>
+          <button onclick="switchTab('table')" class="px-3 py-1.5 border rounded-lg text-sm hover:bg-slate-50">Back to Table</button>
         </div>
-        <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Notes</label><textarea id="m_NOTES" rows="2" class="w-full border rounded-lg px-3 py-2"></textarea></div>
-        <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeModal('memberModal')" class="px-4 py-2 border rounded-lg">Cancel</button>
-          <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">Save</button>
-        </div>
-      </form>
-    </div>
-  </div>
 
-  <!-- ADD RELATIVE MODAL -->
-  <div id="relativeModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6">
-      <div class="flex justify-between items-center mb-4">
-        <h2 class="text-lg font-semibold">Add Relative & Link to Tree</h2>
-        <button onclick="closeModal('relativeModal')" class="text-slate-400 hover:text-slate-600 text-xl">×</button>
+        <form id="editorForm" onsubmit="saveMemberFromPage(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+          <input type="hidden" id="e_ID" />
+          <div><label class="block text-slate-600 mb-1">Full Name *</label><input id="e_FULL_NAME" required class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Branch</label><select id="e_BRANCH" class="w-full border rounded-lg px-3 py-2"><option>Groom</option><option>Bride</option><option>Both</option></select></div>
+          <div><label class="block text-slate-600 mb-1">Living Status</label><select id="e_LIVING_STATUS" class="w-full border rounded-lg px-3 py-2"><option>Living</option><option>Deceased</option></select></div>
+          <div><label class="block text-slate-600 mb-1">House Name</label><input id="e_HOUSE_NAME" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Maiden Name</label><input id="e_MAIDEN_NAME" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Gender</label><select id="e_GENDER" class="w-full border rounded-lg px-3 py-2"><option>Male</option><option>Female</option><option>Other</option></select></div>
+          <div><label class="block text-slate-600 mb-1">DOB</label><input id="e_DOB" type="date" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">DOB Precision</label><select id="e_DOB_PRECISION" class="w-full border rounded-lg px-3 py-2"><option>EXACT</option><option>YEAR</option><option>UNKNOWN</option></select></div>
+          <div><label class="block text-slate-600 mb-1">City / Native Place</label><input id="e_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Phone</label><input id="e_PHONE" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Email</label><input id="e_EMAIL" type="email" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Occupation / Education</label><input id="e_OCCUPATION_EDU" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div class="sm:col-span-3"><label class="block text-slate-600 mb-1">Photo URL</label><input id="e_PHOTO_URL" type="url" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div class="sm:col-span-3"><label class="block text-slate-600 mb-1">Notes</label><textarea id="e_NOTES" rows="2" class="w-full border rounded-lg px-3 py-2"></textarea></div>
+          <div class="sm:col-span-3 flex justify-end gap-2 pt-2">
+            <button type="submit" class="px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium">Save Personal Details</button>
+          </div>
+        </form>
       </div>
-      <form onsubmit="saveRelative(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-        <div><label class="block text-slate-600 mb-1">Anchor Person *</label><select id="r_ANCHOR" required class="w-full border rounded-lg px-3 py-2"></select></div>
-        <div>
-          <label class="block text-slate-600 mb-1">Relationship Role *</label>
-          <select id="r_ROLE" onchange="syncRelativeDefaults()" class="w-full border rounded-lg px-3 py-2">
-            <option value="FATHER">Father (Parent)</option>
-            <option value="MOTHER">Mother (Parent)</option>
-            <option value="SPOUSE">Spouse (Bridges Families)</option>
-            <option value="CHILD">Child</option>
-            <option value="SIBLING">Sibling</option>
+
+      <!-- Relationships BELOW Personal Details -->
+      <div id="editorRelationshipsCard" class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Relationships & Immediate Connections</h3>
+            <p id="editorRelSummary" class="text-xs text-slate-600"></p>
+          </div>
+          <button onclick="goAddRelationForCurrent()" class="px-3.5 py-2 bg-emerald-600 text-white rounded-lg text-xs font-medium hover:bg-emerald-700">+ Add New Relation (Full Page)</button>
+        </div>
+
+        <form onsubmit="addLinkFromEditor(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-sm">
+          <select id="ed_REL_TYPE" class="border rounded-lg px-3 py-2 bg-white">
+            <option value="PARENT_OF">Is Parent Of (→ Target)</option>
+            <option value="CHILD_OF">Is Child Of (Target → Current)</option>
+            <option value="SPOUSE_OF">Spouse Of (↔ Target)</option>
+            <option value="SIBLING_OF">Sibling Of (↔ Target)</option>
+            <option value="GUARDIAN_OF">Guardian Of (→ Target)</option>
           </select>
+          <select id="ed_TARGET_ID" required class="border rounded-lg px-3 py-2 bg-white"></select>
+          <input id="ed_NOTES" placeholder="Notes (e.g., Paternal uncle, Brother)" class="border rounded-lg px-3 py-2 bg-white" />
+          <button type="submit" class="bg-slate-900 text-white rounded-lg px-4 py-2 hover:bg-slate-800">Add Relationship</button>
+        </form>
+
+        <div id="editorLinksList" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- FULL-PAGE ADD RELATION WORKSPACE -->
+    <section id="view-add-relation" class="hidden bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">Add New Relation</h2>
+          <p class="text-xs text-slate-500">Link two existing members, or create a brand-new person and connect them in one step.</p>
         </div>
-        <div><label class="block text-slate-600 mb-1">Full Name *</label><input id="r_FULL_NAME" required class="w-full border rounded-lg px-3 py-2" /></div>
-        <div><label class="block text-slate-600 mb-1">Branch</label><select id="r_BRANCH" class="w-full border rounded-lg px-3 py-2"><option>Groom</option><option>Bride</option><option>Both</option></select></div>
-        <div><label class="block text-slate-600 mb-1">House Name</label><input id="r_HOUSE_NAME" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div><label class="block text-slate-600 mb-1">Gender</label><select id="r_GENDER" class="w-full border rounded-lg px-3 py-2"><option>Male</option><option>Female</option><option>Other</option></select></div>
-        <div><label class="block text-slate-600 mb-1">Living Status</label><select id="r_LIVING_STATUS" class="w-full border rounded-lg px-3 py-2"><option>Living</option><option>Deceased</option></select></div>
-        <div><label class="block text-slate-600 mb-1">Native Place</label><input id="r_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Photo URL (optional)</label><input id="r_PHOTO_URL" type="url" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Notes</label><input id="r_NOTES" class="w-full border rounded-lg px-3 py-2" /></div>
-        <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeModal('relativeModal')" class="px-4 py-2 border rounded-lg">Cancel</button>
-          <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">Create & Link</button>
-        </div>
-      </form>
-    </div>
+        <button onclick="switchTab('tree')" class="px-3 py-1.5 border rounded-lg text-sm hover:bg-slate-50">Back to Tree</button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Link Existing Members -->
+        <form onsubmit="createExistingRelationPage(event)" class="border border-slate-200 rounded-xl p-5 space-y-3 text-sm">
+          <h3 class="font-semibold text-slate-900">Connect Two Existing Members</h3>
+          <div>
+            <label class="block text-slate-600 mb-1">Person A (Anchor)</label>
+            <select id="ar_FROM" required class="w-full border rounded-lg px-3 py-2"></select>
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1">Relationship Type</label>
+            <select id="ar_REL" class="w-full border rounded-lg px-3 py-2">
+              <option value="PARENT_OF">PARENT_OF (A is Parent of B — Blood Red)</option>
+              <option value="SPOUSE_OF">SPOUSE_OF (A & B are Spouses — Green)</option>
+              <option value="SIBLING_OF">SIBLING_OF (A & B are Siblings — Blue)</option>
+              <option value="GUARDIAN_OF">GUARDIAN_OF (A is Guardian of B — Purple)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1">Person B (Target)</label>
+            <select id="ar_TO" required class="w-full border rounded-lg px-3 py-2"></select>
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1">Notes / Specific Role</label>
+            <input id="ar_NOTES" placeholder="e.g., Paternal uncle of Neil, Brother of Roy" class="w-full border rounded-lg px-3 py-2" />
+          </div>
+          <button type="submit" class="w-full bg-slate-900 text-white py-2.5 rounded-lg font-medium hover:bg-slate-800">Save Relationship</button>
+        </form>
+
+        <!-- Create New Person + Link -->
+        <form onsubmit="saveRelativeFromPage(event)" class="border border-slate-200 rounded-xl p-5 space-y-3 text-sm">
+          <h3 class="font-semibold text-slate-900">Create New Person & Link to Anchor</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label class="block text-slate-600 mb-1">Anchor Person *</label><select id="r_ANCHOR" required class="w-full border rounded-lg px-3 py-2"></select></div>
+            <div>
+              <label class="block text-slate-600 mb-1">Role Relative to Anchor *</label>
+              <select id="r_ROLE" onchange="syncRelativeDefaults()" class="w-full border rounded-lg px-3 py-2">
+                <option value="FATHER">Father</option>
+                <option value="MOTHER">Mother</option>
+                <option value="SPOUSE">Spouse</option>
+                <option value="CHILD">Child</option>
+                <option value="SIBLING">Sibling</option>
+              </select>
+            </div>
+            <div><label class="block text-slate-600 mb-1">Full Name *</label><input id="r_FULL_NAME" required class="w-full border rounded-lg px-3 py-2" /></div>
+            <div><label class="block text-slate-600 mb-1">Branch</label><select id="r_BRANCH" class="w-full border rounded-lg px-3 py-2"><option>Groom</option><option>Bride</option><option>Both</option></select></div>
+            <div><label class="block text-slate-600 mb-1">House Name</label><input id="r_HOUSE_NAME" class="w-full border rounded-lg px-3 py-2" /></div>
+            <div><label class="block text-slate-600 mb-1">Gender</label><select id="r_GENDER" class="w-full border rounded-lg px-3 py-2"><option>Male</option><option>Female</option><option>Other</option></select></div>
+            <div><label class="block text-slate-600 mb-1">Living Status</label><select id="r_LIVING_STATUS" class="w-full border rounded-lg px-3 py-2"><option>Living</option><option>Deceased</option></select></div>
+            <div><label class="block text-slate-600 mb-1">Native Place</label><input id="r_CITY_NATIVE_PLACE" class="w-full border rounded-lg px-3 py-2" /></div>
+            <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Photo URL</label><input id="r_PHOTO_URL" type="url" class="w-full border rounded-lg px-3 py-2" /></div>
+            <div class="sm:col-span-2"><label class="block text-slate-600 mb-1">Notes</label><input id="r_NOTES" class="w-full border rounded-lg px-3 py-2" /></div>
+          </div>
+          <button type="submit" class="w-full bg-emerald-600 text-white py-2.5 rounded-lg font-medium hover:bg-emerald-700">Create Person & Link</button>
+        </form>
+      </div>
+    </section>
   </div>
 
-  <!-- EDIT LINK MODAL -->
+  <!-- STANDALONE EDIT LINK MODAL (Kept for quick edits) -->
   <div id="linkModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50">
     <div class="bg-white rounded-xl shadow-xl max-w-lg w-full p-6">
       <div class="flex justify-between items-center mb-4">
@@ -237,7 +297,7 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbzejcHhEfYzi6s6NRCHIWBIi9-qwyKv55RgCJEs9d2oaKQKjKm46al2e-vg3TsxTKsUfg/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxh4sfTuPGXZTNpaRbRqbVZCo8D1ACNDGAhmPh3ZwlCwUDt5WJfECk1jcCui3jQz5kkMA/exec';
     const MEMBER_FIELDS = [
       'ID', 'BRANCH', 'FULL_NAME', 'HOUSE_NAME', 'MAIDEN_NAME', 'GENDER',
       'DOB', 'DOB_PRECISION', 'LIVING_STATUS', 'PHONE', 'EMAIL',
@@ -256,6 +316,7 @@
       links: [],
       activeTab: 'tree',
       selectedId: 'FAM000001',
+      editingId: null,
       pan: { x: 115, y: 40 },
       zoom: 1
     };
@@ -263,6 +324,7 @@
     const setStatus = (msg) => document.getElementById('statusBar').textContent = msg;
     const closeModal = (id) => document.getElementById(id).classList.add('hidden');
     const esc = s => String(s || '').replace(/&/g, '&').replace(/</g, '<').replace(/"/g, '"');
+    const firstName = m => (m && m.FULL_NAME ? m.FULL_NAME.split(' ')[0] : 'Ref');
 
     function initialsOf(name) {
       return String(name || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0] || '').join('').toUpperCase() || '?';
@@ -314,6 +376,7 @@
         populateSelects();
         renderCurrentView();
         renderInspector();
+        if (state.activeTab === 'editor') renderEditorRelationships();
         setStatus(`Loaded ${state.members.length} members and ${state.links.length} links.`);
       } catch (err) {
         setStatus(`Error: ${err.message}`);
@@ -321,14 +384,15 @@
     }
 
     function populateSelects() {
-      const opts = state.members.map(m => `<option value="${m.ID}">${m.FULL_NAME} (${m.ID})</option>`).join('');
+      const opts = state.members.map(m => `<option value="${m.ID}">${esc(m.FULL_NAME)} (${m.ID})</option>`).join('');
       const refSel = document.getElementById('relRefSelect');
       const prevRef = refSel.value || 'FAM000001';
       refSel.innerHTML = opts;
       refSel.value = state.members.some(m => m.ID === prevRef) ? prevRef : (state.members[0]?.ID || '');
 
-      ['linkFrom', 'linkTo', 'r_ANCHOR', 'edit_FROM_ID', 'edit_TO_ID'].forEach(id => {
-        document.getElementById(id).innerHTML = opts;
+      ['linkFrom', 'linkTo', 'r_ANCHOR', 'ar_FROM', 'ar_TO', 'ed_TARGET_ID', 'edit_FROM_ID', 'edit_TO_ID'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = opts;
       });
     }
 
@@ -360,32 +424,92 @@
       return genMap;
     }
 
+    function getImmediateConnections(personId) {
+      const byId = new Map(state.members.map(m => [m.ID, m]));
+      const parents = [], children = [], spouses = [], siblings = [], guardians = [];
+
+      state.links.forEach(l => {
+        if (l.RELATION === 'PARENT_OF') {
+          if (l.TO_ID === personId && byId.has(l.FROM_ID)) parents.push(byId.get(l.FROM_ID));
+          if (l.FROM_ID === personId && byId.has(l.TO_ID)) children.push(byId.get(l.TO_ID));
+        } else if (l.RELATION === 'SPOUSE_OF') {
+          if (l.FROM_ID === personId && byId.has(l.TO_ID)) spouses.push(byId.get(l.TO_ID));
+          if (l.TO_ID === personId && byId.has(l.FROM_ID)) spouses.push(byId.get(l.FROM_ID));
+        } else if (l.RELATION === 'SIBLING_OF') {
+          if (l.FROM_ID === personId && byId.has(l.TO_ID)) siblings.push(byId.get(l.TO_ID));
+          if (l.TO_ID === personId && byId.has(l.FROM_ID)) siblings.push(byId.get(l.FROM_ID));
+        } else if (l.RELATION === 'GUARDIAN_OF') {
+          if (l.FROM_ID === personId && byId.has(l.TO_ID)) guardians.push(byId.get(l.TO_ID));
+          if (l.TO_ID === personId && byId.has(l.FROM_ID)) guardians.push(byId.get(l.FROM_ID));
+        }
+      });
+
+      const dedup = arr => [...new Map(arr.map(x => [x.ID, x])).values()];
+      return {
+        parents: dedup(parents),
+        children: dedup(children),
+        spouses: dedup(spouses),
+        siblings: dedup(siblings),
+        guardians: dedup(guardians)
+      };
+    }
+
     function getRelationLabel(targetId, refId, genMap) {
-      const memberMap = new Map(state.members.map(m => [m.ID, m]));
-      const ref = memberMap.get(refId);
-      const target = memberMap.get(targetId);
+      const byId = new Map(state.members.map(m => [m.ID, m]));
+      const ref = byId.get(refId);
+      const target = byId.get(targetId);
       if (!ref || !target) return '';
-      if (targetId === refId) return 'Self (Reference)';
+      if (targetId === refId) return `Self (${firstName(ref)})`;
 
-      const isSpouse = state.links.some(l => l.RELATION === 'SPOUSE_OF' &&
-        ((l.FROM_ID === refId && l.TO_ID === targetId) || (l.FROM_ID === targetId && l.TO_ID === refId)));
-      if (isSpouse) return `Spouse of ${ref.FULL_NAME.split(' ')[0]}`;
+      const refConn = getImmediateConnections(refId);
+      const targetConn = getImmediateConnections(targetId);
+      const refName = firstName(ref);
 
-      const isSibling = state.links.some(l => l.RELATION === 'SIBLING_OF' &&
-        ((l.FROM_ID === refId && l.TO_ID === targetId) || (l.FROM_ID === targetId && l.TO_ID === refId)));
-      if (isSibling) return `Sibling of ${ref.FULL_NAME.split(' ')[0]}`;
+      if (refConn.spouses.some(x => x.ID === targetId)) return `Spouse of ${refName}`;
+      if (refConn.siblings.some(x => x.ID === targetId)) return `Sibling of ${refName}`;
+      if (refConn.parents.some(x => x.ID === targetId)) return `${target.GENDER === 'Female' ? 'Mother' : 'Father'} of ${refName}`;
+      if (refConn.children.some(x => x.ID === targetId)) return `${target.GENDER === 'Female' ? 'Daughter' : 'Son'} of ${refName}`;
+
+      // Uncle / Aunt (sibling of parent)
+      const paternalUncleAunt = refConn.parents.some(p => p.GENDER === 'Male' && getImmediateConnections(p.ID).siblings.some(s => s.ID === targetId));
+      const maternalUncleAunt = refConn.parents.some(p => p.GENDER === 'Female' && getImmediateConnections(p.ID).siblings.some(s => s.ID === targetId));
+      if (paternalUncleAunt || maternalUncleAunt) {
+        const side = paternalUncleAunt ? 'Paternal' : 'Maternal';
+        return `${side} ${target.GENDER === 'Female' ? 'Aunt' : 'Uncle'} of ${refName}`;
+      }
+
+      // Niece / Nephew (child of sibling)
+      if (refConn.siblings.some(s => getImmediateConnections(s.ID).children.some(c => c.ID === targetId))) {
+        return `${target.GENDER === 'Female' ? 'Niece' : 'Nephew'} of ${refName}`;
+      }
+
+      // In-laws (spouse of sibling or parent of spouse)
+      if (refConn.siblings.some(s => getImmediateConnections(s.ID).spouses.some(sp => sp.ID === targetId))) {
+        return `${target.GENDER === 'Female' ? 'Sister-in-law' : 'Brother-in-law'} of ${refName}`;
+      }
+      if (refConn.spouses.some(sp => getImmediateConnections(sp.ID).parents.some(p => p.ID === targetId))) {
+        return `${target.GENDER === 'Female' ? 'Mother-in-law' : 'Father-in-law'} of ${refName}`;
+      }
 
       const refGen = genMap.get(refId) || 1;
       const tGen = genMap.get(targetId) || 1;
       const diff = refGen - tGen;
-
       const prefix = n => n <= 0 ? '' : n === 1 ? 'Great-' : n === 2 ? '2× Great-' : `${n}× Great-`;
-      if (diff === 1) return `${target.GENDER === 'Female' ? 'Mother' : 'Father'} of ${ref.FULL_NAME.split(' ')[0]}`;
-      if (diff > 1) return `${prefix(diff - 1)}${target.GENDER === 'Female' ? 'Grandmother' : 'Grandfather'} of ${ref.FULL_NAME.split(' ')[0]}`;
-      if (diff === -1) return `${target.GENDER === 'Female' ? 'Daughter' : 'Son'} of ${ref.FULL_NAME.split(' ')[0]}`;
-      if (diff < -1) return `${prefix(Math.abs(diff) - 1)}${target.GENDER === 'Female' ? 'Granddaughter' : 'Grandson'} of ${ref.FULL_NAME.split(' ')[0]}`;
 
-      return `Relative (Gen ${tGen})`;
+      if (diff > 1) return `${prefix(diff - 1)}${target.GENDER === 'Female' ? 'Grandmother' : 'Grandfather'} of ${refName}`;
+      if (diff < -1) return `${prefix(Math.abs(diff) - 1)}${target.GENDER === 'Female' ? 'Granddaughter' : 'Grandson'} of ${refName}`;
+      return targetConn.children.length ? `Relative (Gen ${tGen})` : `Extended Relative`;
+    }
+
+    function summarizeImmediateConnections(personId) {
+      const c = getImmediateConnections(personId);
+      const parts = [];
+      if (c.parents.length) parts.push(`Parents: ${c.parents.map(x => x.FULL_NAME).join(', ')}`);
+      if (c.spouses.length) parts.push(`Spouse: ${c.spouses.map(x => x.FULL_NAME).join(', ')}`);
+      if (c.siblings.length) parts.push(`Siblings: ${c.siblings.map(x => x.FULL_NAME).join(', ')}`);
+      if (c.children.length) parts.push(`Children: ${c.children.map(x => x.FULL_NAME).join(', ')}`);
+      if (c.guardians.length) parts.push(`Guardian: ${c.guardians.map(x => x.FULL_NAME).join(', ')}`);
+      return parts.join(' • ') || 'No immediate links yet';
     }
 
     function renderGenCounts(genMap) {
@@ -402,13 +526,17 @@
 
     function switchTab(tab) {
       state.activeTab = tab;
-      ['tree', 'table', 'links'].forEach(t => {
+      ['tree', 'table', 'links', 'editor', 'add-relation'].forEach(t => {
         document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById('tab-' + t);
-        btn.className = t === tab
-          ? 'px-4 py-1.5 rounded-md text-sm font-medium bg-slate-900 text-white'
-          : 'px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900';
+        if (!btn) return;
+        if (t === 'editor') btn.classList.toggle('hidden', !state.editingId && tab !== 'editor');
+        btn.className = (t === tab ? 'px-4 py-1.5 rounded-md text-sm font-medium bg-slate-900 text-white'
+          : (t === 'editor' ? 'px-4 py-1.5 rounded-md text-sm font-medium text-indigo-700 bg-indigo-50'
+            : 'px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900'))
+          + (t === 'editor' && !state.editingId && tab !== 'editor' ? ' hidden' : '');
       });
+      if (tab === 'editor') renderEditorRelationships();
       renderCurrentView();
     }
 
@@ -428,42 +556,125 @@
       if (state.activeTab === 'tree') renderTree(genMap);
       if (state.activeTab === 'table') renderTable(genMap);
       if (state.activeTab === 'links') renderLinks();
+      if (state.activeTab === 'editor') renderEditorRelationships();
+      renderInspector();
     }
 
-    function openMemberModal(member = null) {
-      document.getElementById('memberForm').reset();
-      document.getElementById('memberModalTitle').textContent = member ? `Edit ${member.FULL_NAME}` : 'Add Member';
+    function openMemberEditor(member = null) {
+      document.getElementById('editorForm').reset();
+      state.editingId = member ? member.ID : null;
+      document.getElementById('editorTitle').textContent = member ? `Edit ${member.FULL_NAME}` : 'Add Member';
+      document.getElementById('editorSubtitle').textContent = member ? `${member.ID} • Personal details & relationships below` : 'Create a new member record';
+
       MEMBER_FIELDS.forEach(f => {
-        const el = document.getElementById('m_' + f);
+        const el = document.getElementById('e_' + f);
         if (el) el.value = member ? (member[f] || '') : (f === 'BRANCH' ? 'Groom' : f === 'LIVING_STATUS' ? 'Living' : f === 'DOB_PRECISION' ? 'EXACT' : '');
       });
-      document.getElementById('memberModal').classList.remove('hidden');
+
+      document.getElementById('editorRelationshipsCard').classList.toggle('hidden', !member);
+      switchTab('editor');
     }
 
-    async function saveMember(e) {
+    async function saveMemberFromPage(e) {
       e.preventDefault();
       const data = {};
-      MEMBER_FIELDS.forEach(f => { data[f] = document.getElementById('m_' + f).value.trim(); });
+      MEMBER_FIELDS.forEach(f => { data[f] = document.getElementById('e_' + f).value.trim(); });
       const action = data.ID ? 'update' : 'add';
       setStatus(action === 'add' ? 'Adding member...' : 'Updating member...');
       try {
         const res = await apiPost({ action, data });
-        if (res.id) state.selectedId = res.id;
-        closeModal('memberModal');
+        const savedId = data.ID || res.id;
+        state.selectedId = savedId;
+        state.editingId = savedId;
+        await loadAll();
+        const saved = state.members.find(m => m.ID === savedId);
+        if (saved) openMemberEditor(saved);
+      } catch (err) { alert(err.message); }
+    }
+
+    function renderEditorRelationships() {
+      const m = state.members.find(x => x.ID === state.editingId);
+      if (!m) return;
+      const genMap = computeGenerations();
+      const refId = document.getElementById('relRefSelect').value;
+      const groomRef = state.members.some(x => x.ID === 'FAM000001') ? 'FAM000001' : refId;
+
+      const relToRef = getRelationLabel(m.ID, refId, genMap);
+      const relToGroom = getRelationLabel(m.ID, groomRef, genMap);
+      const immediate = summarizeImmediateConnections(m.ID);
+
+      document.getElementById('editorRelSummary').innerHTML =
+        `<strong>To Groom:</strong> ${esc(relToGroom)} • <strong>To Reference:</strong> ${esc(relToRef)}<br/><strong>Immediate Connections:</strong> ${esc(immediate)}`;
+
+      const targetSel = document.getElementById('ed_TARGET_ID');
+      targetSel.innerHTML = state.members
+        .filter(x => x.ID !== m.ID)
+        .map(x => `<option value="${x.ID}">${esc(x.FULL_NAME)} (${x.ID})</option>`)
+        .join('');
+
+      const myLinks = state.links.filter(l => l.FROM_ID === m.ID || l.TO_ID === m.ID);
+      const nameOf = id => (state.members.find(x => x.ID === id) || {}).FULL_NAME || id;
+
+      document.getElementById('editorLinksList').innerHTML = myLinks.map(l => {
+        const isFrom = l.FROM_ID === m.ID;
+        const otherId = isFrom ? l.TO_ID : l.FROM_ID;
+        const style = REL_COLORS[l.RELATION] || { badge: 'bg-slate-100 text-slate-700 border-slate-200', label: l.RELATION };
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 border border-slate-200 rounded-lg px-3.5 py-2.5 text-xs bg-slate-50">
+            <div>
+              <span class="px-2 py-0.5 rounded border font-medium ${style.badge}">${esc(l.RELATION)}</span>
+              <span class="ml-2 font-medium text-slate-800">${isFrom ? `${esc(m.FULL_NAME)} → ${esc(nameOf(otherId))}` : `${esc(nameOf(otherId))} → ${esc(m.FULL_NAME)}`}</span>
+              ${l.NOTES ? `<span class="ml-2 text-slate-500">(${esc(l.NOTES)})</span>` : ''}
+            </div>
+            <div class="space-x-2">
+              <button onclick="openEditLinkModal('${l.LINK_ID}')" class="text-indigo-600 font-medium hover:underline">Edit</button>
+              <button onclick="deleteLink('${l.LINK_ID}')" class="text-rose-600 hover:underline">Remove</button>
+            </div>
+          </div>
+        `;
+      }).join('') || '<p class="text-xs text-slate-400">No relationships recorded for this person yet.</p>';
+    }
+
+    async function addLinkFromEditor(e) {
+      e.preventDefault();
+      if (!state.editingId) return;
+      const type = document.getElementById('ed_REL_TYPE').value;
+      const targetId = document.getElementById('ed_TARGET_ID').value;
+      const notes = document.getElementById('ed_NOTES').value.trim();
+
+      const fromId = type === 'CHILD_OF' ? targetId : state.editingId;
+      const toId = type === 'CHILD_OF' ? state.editingId : targetId;
+      const relation = type === 'CHILD_OF' ? 'PARENT_OF' : type;
+
+      try {
+        await apiPost({ action: 'addLink', fromId, toId, relation, notes });
+        document.getElementById('ed_NOTES').value = '';
         await loadAll();
       } catch (err) { alert(err.message); }
     }
 
-    function openRelativeModal(anchorId = null) {
-      document.getElementById('r_ANCHOR').value = anchorId || state.selectedId || (state.members[0]?.ID || '');
-      document.getElementById('r_FULL_NAME').value = '';
-      document.getElementById('r_HOUSE_NAME').value = '';
-      document.getElementById('r_CITY_NATIVE_PLACE').value = '';
-      document.getElementById('r_PHOTO_URL').value = '';
-      document.getElementById('r_NOTES').value = '';
-      document.getElementById('r_ROLE').value = 'FATHER';
+    function goAddRelationForCurrent() {
+      const anchor = state.editingId || state.selectedId || (state.members[0]?.ID || '');
+      document.getElementById('ar_FROM').value = anchor;
+      document.getElementById('r_ANCHOR').value = anchor;
       syncRelativeDefaults();
-      document.getElementById('relativeModal').classList.remove('hidden');
+      switchTab('add-relation');
+    }
+
+    async function createExistingRelationPage(e) {
+      e.preventDefault();
+      try {
+        await apiPost({
+          action: 'addLink',
+          fromId: document.getElementById('ar_FROM').value,
+          toId: document.getElementById('ar_TO').value,
+          relation: document.getElementById('ar_REL').value,
+          notes: document.getElementById('ar_NOTES').value.trim()
+        });
+        document.getElementById('ar_NOTES').value = '';
+        await loadAll();
+        switchTab('links');
+      } catch (err) { alert(err.message); }
     }
 
     function syncRelativeDefaults() {
@@ -484,7 +695,7 @@
       }
     }
 
-    async function saveRelative(e) {
+    async function saveRelativeFromPage(e) {
       e.preventDefault();
       const anchorId = document.getElementById('r_ANCHOR').value;
       const role = document.getElementById('r_ROLE').value;
@@ -499,12 +710,12 @@
         PHOTO_URL: document.getElementById('r_PHOTO_URL').value.trim(),
         NOTES: document.getElementById('r_NOTES').value.trim()
       };
-      setStatus('Creating relative and linking...');
       try {
         const res = await apiPost({ action: 'addRelative', anchorId, role, data });
         state.selectedId = res.id;
-        closeModal('relativeModal');
         await loadAll();
+        const created = state.members.find(m => m.ID === res.id);
+        if (created) openMemberEditor(created);
       } catch (err) { alert(err.message); }
     }
 
@@ -513,18 +724,22 @@
       try {
         await apiPost({ action: 'delete', id });
         if (state.selectedId === id) state.selectedId = null;
+        if (state.editingId === id) state.editingId = null;
         await loadAll();
+        if (state.activeTab === 'editor') switchTab('table');
       } catch (err) { alert(err.message); }
     }
 
     async function createManualLink(e) {
       e.preventDefault();
-      const fromId = document.getElementById('linkFrom').value;
-      const toId = document.getElementById('linkTo').value;
-      const relation = document.getElementById('linkRelation').value;
-      const notes = document.getElementById('linkNotes').value.trim();
       try {
-        await apiPost({ action: 'addLink', fromId, toId, relation, notes });
+        await apiPost({
+          action: 'addLink',
+          fromId: document.getElementById('linkFrom').value,
+          toId: document.getElementById('linkTo').value,
+          relation: document.getElementById('linkRelation').value,
+          notes: document.getElementById('linkNotes').value.trim()
+        });
         document.getElementById('linkNotes').value = '';
         await loadAll();
       } catch (err) { alert(err.message); }
@@ -543,17 +758,15 @@
 
     async function saveEditedLink(e) {
       e.preventDefault();
-      const payload = {
-        action: 'updateLink',
-        linkId: document.getElementById('edit_LINK_ID').value,
-        fromId: document.getElementById('edit_FROM_ID').value,
-        toId: document.getElementById('edit_TO_ID').value,
-        relation: document.getElementById('edit_RELATION').value,
-        notes: document.getElementById('edit_NOTES').value.trim()
-      };
-      setStatus('Updating relationship...');
       try {
-        await apiPost(payload);
+        await apiPost({
+          action: 'updateLink',
+          linkId: document.getElementById('edit_LINK_ID').value,
+          fromId: document.getElementById('edit_FROM_ID').value,
+          toId: document.getElementById('edit_TO_ID').value,
+          relation: document.getElementById('edit_RELATION').value,
+          notes: document.getElementById('edit_NOTES').value.trim()
+        });
         closeModal('linkModal');
         await loadAll();
       } catch (err) { alert(err.message); }
@@ -576,12 +789,14 @@
           <td class="px-4 py-2.5 font-mono text-xs text-slate-500">${m.ID}</td>
           <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-xs font-medium">Gen ${genMap.get(m.ID) || 1}</span></td>
           <td class="px-4 py-2.5"><div class="font-medium">${esc(m.FULL_NAME)}</div><div class="text-xs text-slate-500">${esc(m.HOUSE_NAME || '')}</div></td>
-          <td class="px-4 py-2.5 text-xs text-slate-600">${esc(getRelationLabel(m.ID, refId, genMap))}</td>
+          <td class="px-4 py-2.5 text-xs">
+            <div class="font-medium text-indigo-700">${esc(getRelationLabel(m.ID, refId, genMap))}</div>
+            <div class="text-slate-500">${esc(summarizeImmediateConnections(m.ID))}</div>
+          </td>
           <td class="px-4 py-2.5 text-xs">${esc(m.BRANCH || '-')}</td>
           <td class="px-4 py-2.5 text-xs">${esc(m.LIVING_STATUS || '-')}</td>
           <td class="px-4 py-2.5 text-right space-x-2 whitespace-nowrap text-xs">
-            <button onclick="openRelativeModal('${m.ID}')" class="text-emerald-700 hover:underline">+ Relative</button>
-            <button onclick="openMemberModal(state.members.find(x=>x.ID==='${m.ID}'))" class="text-indigo-600 hover:underline">Edit</button>
+            <button onclick="openMemberEditor(state.members.find(x=>x.ID==='${m.ID}'))" class="text-indigo-600 font-medium hover:underline">Edit</button>
             <button onclick="deleteMember('${m.ID}', ${JSON.stringify(m.FULL_NAME)})" class="text-rose-600 hover:underline">Delete</button>
           </td>
         </tr>
@@ -589,18 +804,26 @@
     }
 
     function renderLinks() {
-      const nameOf = id => {
-        const m = state.members.find(x => x.ID === id);
-        return m ? `${m.FULL_NAME} (${id})` : id;
-      };
-      document.getElementById('linksBody').innerHTML = state.links.map(l => {
+      const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      const b = document.getElementById('branchFilter').value;
+      const byId = new Map(state.members.map(m => [m.ID, m]));
+
+      const filteredLinks = state.links.filter(l => {
+        const a = byId.get(l.FROM_ID), bMem = byId.get(l.TO_ID);
+        const okBranch = !b || (a && a.BRANCH === b) || (bMem && bMem.BRANCH === b);
+        const hay = `${l.LINK_ID} ${l.RELATION} ${l.NOTES || ''} ${a?.FULL_NAME || ''} ${bMem?.FULL_NAME || ''}`.toLowerCase();
+        return okBranch && (!q || hay.includes(q));
+      });
+
+      document.getElementById('linksBody').innerHTML = filteredLinks.map(l => {
+        const a = byId.get(l.FROM_ID), bMem = byId.get(l.TO_ID);
         const style = REL_COLORS[l.RELATION] || { badge: 'bg-slate-100 text-slate-700 border-slate-200', label: l.RELATION };
         return `
           <tr class="hover:bg-slate-50">
             <td class="px-4 py-3 font-mono text-xs">${l.LINK_ID}</td>
-            <td class="px-4 py-3">${esc(nameOf(l.FROM_ID))}</td>
+            <td class="px-4 py-3">${esc(a ? `${a.FULL_NAME} (${a.ID})` : l.FROM_ID)}</td>
             <td class="px-4 py-3"><span class="px-2 py-0.5 rounded border text-xs font-medium ${style.badge}">${esc(l.RELATION)} • ${esc(style.label)}</span></td>
-            <td class="px-4 py-3">${esc(nameOf(l.TO_ID))}</td>
+            <td class="px-4 py-3">${esc(bMem ? `${bMem.FULL_NAME} (${bMem.ID})` : l.TO_ID)}</td>
             <td class="px-4 py-3 text-xs text-slate-500">${esc(l.NOTES || '')}</td>
             <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap text-xs">
               <button onclick="openEditLinkModal('${l.LINK_ID}')" class="text-indigo-600 hover:underline">Edit</button>
@@ -608,7 +831,7 @@
             </td>
           </tr>
         `;
-      }).join('') || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No relationships yet.</td></tr>`;
+      }).join('') || `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No relationships match filter.</td></tr>`;
     }
 
     function renderInspector() {
@@ -630,13 +853,11 @@
             <span class="text-[11px] font-mono text-slate-400">${m.ID} • Gen ${genMap.get(m.ID) || 1}</span>
             <h2 class="text-base font-bold text-slate-900 truncate">${esc(m.FULL_NAME)}</h2>
             <p class="text-xs text-indigo-700 font-medium">${esc(getRelationLabel(m.ID, refId, genMap))}</p>
-            <p class="text-xs text-slate-500">${esc(m.HOUSE_NAME || 'No house name')} • ${esc(m.BRANCH || '')}</p>
+            <p class="text-xs text-slate-500">${esc(summarizeImmediateConnections(m.ID))}</p>
           </div>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-100">${esc(m.LIVING_STATUS || '')}</span>
         </div>
         <div class="flex flex-wrap gap-1.5 mb-4">
-          <button onclick="openRelativeModal('${m.ID}')" class="bg-emerald-600 text-white px-2.5 py-1.5 rounded text-xs">+ Add Relative</button>
-          <button onclick="openMemberModal(state.members.find(x=>x.ID==='${m.ID}'))" class="border px-2.5 py-1.5 rounded text-xs hover:bg-slate-50">Edit</button>
+          <button onclick="openMemberEditor(state.members.find(x=>x.ID==='${m.ID}'))" class="bg-indigo-600 text-white px-2.5 py-1.5 rounded text-xs">Edit & Links</button>
           <button onclick="deleteMember('${m.ID}', ${JSON.stringify(m.FULL_NAME)})" class="border border-rose-200 text-rose-600 px-2.5 py-1.5 rounded text-xs hover:bg-rose-50">Delete</button>
         </div>
         <div class="border-t pt-3">
