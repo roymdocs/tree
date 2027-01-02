@@ -546,7 +546,7 @@
       };
       const find = () => {
         const mine = linked(refId, 'SPOUSE_OF');
-        if (mine.includes(targetId)) return g(targetId, 'Husband', 'Wife', 'Spouse');
+        if (mine.includes(targetId)) return isEngaged(refId, targetId) ? g(targetId, 'Fiancé', 'Fiancée', 'Engaged') : g(targetId, 'Husband', 'Wife', 'Spouse');
         const direct = blood(refId, targetId);
         if (direct) return direct.text;
         // Target married one of ref's blood relatives.
@@ -554,6 +554,7 @@
           const r = blood(refId, s);
           if (!r) continue;
           const w = (m, f) => g(targetId, m, f, 'Spouse');
+          if (isEngaged(targetId, s)) return `${w('Fiancé', 'Fiancée')} of ${r.text}`;
           if (r.kind === 'uncle') return r.text.replace(/(Uncle\/Aunt|Uncle|Aunt)$/, w('Uncle', 'Aunt')) + ' (by marriage)';
           if (r.kind === 'sibling') return w('Brother-in-law', 'Sister-in-law');
           if (r.kind === 'child') return w('Son-in-law', 'Daughter-in-law');
@@ -564,6 +565,7 @@
         // Target is a blood relative of ref's spouse.
         for (const s of mine) {
           const r = blood(s, targetId);
+          if (r && isEngaged(refId, s)) return `${g(s, "Fiancé's", "Fiancée's", "Partner's")} ${r.text.toLowerCase()}`;
           if (r) {
             if (r.kind === 'parent') return g(targetId, 'Father-in-law', 'Mother-in-law', 'Parent-in-law');
             if (r.kind === 'sibling') return g(targetId, 'Brother-in-law', 'Sister-in-law', 'Sibling-in-law');
@@ -621,7 +623,7 @@
       const c = getImmediateConnections(personId);
       const parts = [];
       if (c.parents.length) parts.push(`Parents: ${c.parents.map(x => x.FULL_NAME).join(', ')}`);
-      if (c.spouses.length) parts.push(`Spouse: ${c.spouses.map(x => x.FULL_NAME).join(', ')}`);
+      if (c.spouses.length) parts.push(`${c.spouses.some(x => isEngaged(personId, x.ID)) ? 'Engaged to' : 'Spouse'}: ${c.spouses.map(x => x.FULL_NAME).join(', ')}`);
       if (c.siblings.length) parts.push(`Siblings: ${c.siblings.map(x => x.FULL_NAME).join(', ')}`);
       if (c.children.length) parts.push(`Children: ${c.children.map(x => x.FULL_NAME).join(', ')}`);
       if (c.guardians.length) parts.push(`Guardian: ${c.guardians.map(x => x.FULL_NAME).join(', ')}`);
@@ -1008,6 +1010,7 @@
         const pick = (male, female, any) => g === 'Male' ? male : g === 'Female' ? female : any;
         const isFrom = l.FROM_ID === m.ID;
         if (l.RELATION === 'PARENT_OF') return isFrom ? pick('Son', 'Daughter', 'Child') : pick('Father', 'Mother', 'Parent');
+        if (l.RELATION === 'SPOUSE_OF' && isEngaged(m.ID, otherId)) return pick('Fiancé', 'Fiancée', 'Engaged');
         if (l.RELATION === 'SPOUSE_OF') return pick('Husband', 'Wife', 'Spouse');
         if (l.RELATION === 'SIBLING_OF') return pick('Brother', 'Sister', 'Sibling');
         if (l.RELATION === 'GUARDIAN_OF') return isFrom ? 'Ward' : 'Guardian';
@@ -1273,10 +1276,13 @@ function renderTree(genMap) {
   const byId = new Map(state.members.map(m => [m.ID, m]));
   const refId = document.getElementById('relRefSelect').value;
   const fams = buildFamilies(ids);
+  const kin = bloodRelatives();
   const CW = 204, CH = 64, PITCH = 278, SPACE = 44;
   fams.forEach(f => {
     f.gen = f.p.length ? genMap.get(f.p[0]) : genMap.get(f.k[0]) + 1;
-    f.w = Math.max(f.p.length * CW + (f.p.length - 1) * 26, f.k.length * (CW + 14) - 14, CW) + 28;
+    f.engaged = f.p.length === 2 && isEngaged(f.p[0], f.p[1]);
+    f.gap = f.engaged ? 70 : 26;
+    f.w = Math.max(f.p.length * CW + (f.p.length - 1) * f.gap, f.k.length * (CW + 14) - 14, CW) + 28;
     f.h = f.k.length && f.p.length ? 200 : 106;
   });
 
@@ -1307,7 +1313,7 @@ function renderTree(genMap) {
     const total = list.length * (CW + gap) - gap;
     return list.map((id, i) => ({ id, x: f.x + (f.w - total) / 2 + i * (CW + gap), y: f.y + dy }));
   };
-  fams.forEach(f => { f.pc = row(f, f.p, 26, 30); f.kc = row(f, f.k, 14, f.p.length ? 126 : 30); });
+  fams.forEach(f => { f.pc = row(f, f.p, f.gap, 30); f.kc = row(f, f.k, 14, f.p.length ? 126 : 30); });
 
   const curve = (x1, y1, x2, y2, color = '#a8554f', dash = '') => {
     const m = (y1 + y2) / 2;
@@ -1328,17 +1334,21 @@ function renderTree(genMap) {
       <text x="50" y="53" font-size="9" fill="${col}">Gen ${genMap.get(c.id)}${m.LIVING_STATUS === 'Deceased' ? ', late' : ''}</text></g>`;
   };
 
+  const bride = id => byId.get(id).BRANCH === 'Bride';
+  const tint = f => f.engaged || f.k.some(bride) || (f.p.length && f.p.every(bride)) ? '#dcfce7'
+    : f.p.concat(f.k).some(id => kin.has(id)) ? '#fff' : '#e5e7eb';
   fams.forEach(f => {
     const head = f.p.find(id => byId.get(id).FAMILY_NAME) || f.p[0];
     if (f.p.length > 1 || f.k.length) {
       const title = head ? byId.get(head).FAMILY_NAME || f.p.map(id => firstName(byId.get(id))).join(' & ') + ' family' : 'Siblings';
-      boxes += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="14" fill="#fff" fill-opacity="0.6" stroke="#94a3b8" stroke-width="0.8" pointer-events="none"/>
+      boxes += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="14" fill="${tint(f)}" stroke="#94a3b8" stroke-width="0.8" pointer-events="none"/>
         <g ${head ? `onclick="renameFamily('${esc(head)}')" class="cursor-pointer"` : ''}><text x="${f.x + 14}" y="${f.y + 19}" font-size="12" font-weight="700" fill="#334155">${esc(title)}${head ? ' ✎' : ''}</text></g>`;
     }
     f.pc.concat(f.kc).forEach(card);
     if (f.pc.length) {
       const mid = f.x + f.w / 2, y = f.pc[0].y + CH / 2;
-      if (f.pc.length === 2) edges += `<path d="M${mid - 13} ${y}H${mid + 13}" stroke="#16a34a" stroke-width="2"/><circle cx="${mid}" cy="${y}" r="3.5" fill="#fff" stroke="#16a34a" stroke-width="1.5"/>`;
+      if (f.engaged) edges += `<path d="M${mid - 35} ${y}H${mid + 35}" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 4"/><text x="${mid}" y="${y - 7}" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">Engaged</text>`;
+      else if (f.pc.length === 2) edges += `<path d="M${mid - 13} ${y}H${mid + 13}" stroke="#16a34a" stroke-width="2"/><circle cx="${mid}" cy="${y}" r="3.5" fill="#fff" stroke="#16a34a" stroke-width="1.5"/>`;
       f.kc.forEach(c => { edges += curve(mid, f.pc.length === 2 ? y + 4 : f.pc[0].y + CH, c.x + CW / 2, c.y); });
     }
   });
@@ -1501,6 +1511,55 @@ async function deleteMoment(id) {
 }
 
 loadMoments();
+  </script>
+  <script>
+// ---- Engaged: a SPOUSE_OF link whose Notes say "Engaged" ----
+const spouseLink = (a, b) => state.links.find(l => l.RELATION === 'SPOUSE_OF' && ((l.FROM_ID === a && l.TO_ID === b) || (l.FROM_ID === b && l.TO_ID === a)));
+const isEngaged = (a, b) => /^engaged$/i.test(String(spouseLink(a, b)?.NOTES || '').trim());
+
+// Blood relatives share an ancestor with the groom (FAM000001).
+function bloodRelatives() {
+  const up = id => {
+    const seen = new Set([id]);
+    seen.forEach(x => state.links.forEach(l => {
+      if (l.RELATION === 'PARENT_OF' && l.TO_ID === x) seen.add(l.FROM_ID);
+      if (l.RELATION === 'SIBLING_OF' && (l.FROM_ID === x || l.TO_ID === x)) seen.add(l.FROM_ID).add(l.TO_ID);
+    }));
+    return seen;
+  };
+  const mine = up('FAM000001');
+  return new Set(state.members.map(m => m.ID).filter(id => [...up(id)].some(a => mine.has(a))));
+}
+
+document.getElementById('f_SPOUSE').insertAdjacentHTML('afterend',
+  '<label id="f_ENGAGED_ROW" class="flex items-center gap-2 mt-1 text-slate-600"><input type="checkbox" id="f_ENGAGED"> Engaged, not yet married</label>');
+
+function toggleEngagedRow() {
+  const spouse = document.getElementById('f_SPOUSE').value;
+  const deceased = document.getElementById('e_LIVING_STATUS').value === 'Deceased'
+    || state.members.find(m => m.ID === spouse)?.LIVING_STATUS === 'Deceased';
+  const show = spouse && spouse !== 'NONE' && !deceased;
+  document.getElementById('f_ENGAGED_ROW').style.display = show ? '' : 'none';
+  if (!show) document.getElementById('f_ENGAGED').checked = false;
+}
+['f_SPOUSE', 'e_LIVING_STATUS'].forEach(id => document.getElementById(id).addEventListener('change', toggleEngagedRow));
+
+fillFamilyFields = (fill => member => {
+  fill(member);
+  document.getElementById('f_ENGAGED').checked = !!member && isEngaged(member.ID, document.getElementById('f_SPOUSE').value);
+  toggleEngagedRow();
+})(fillFamilyFields);
+
+syncFamilyLinks = (sync => async (id, chosen) => {
+  const want = document.getElementById('f_ENGAGED').checked;
+  await sync(id, chosen);
+  if (chosen.SPOUSE === 'NONE') return;
+  await loadAll();
+  const l = spouseLink(id, chosen.SPOUSE);
+  if (l && isEngaged(id, chosen.SPOUSE) !== want) {
+    await apiPost({ action: 'updateLink', linkId: l.LINK_ID, fromId: l.FROM_ID, toId: l.TO_ID, relation: 'SPOUSE_OF', notes: want ? 'Engaged' : '' });
+  }
+})(syncFamilyLinks);
   </script>
 </body>
 </html>
