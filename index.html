@@ -1580,5 +1580,53 @@ syncFamilyLinks = (sync => async (id, chosen) => {
   }
 })(syncFamilyLinks);
   </script>
+  <style>
+    #treeContainer { touch-action: none; }
+    @media (max-width: 767px) { #treeContainer { height: 70vh; } }
+  </style>
+  <script>
+    // ---- Phone support: drag with one finger, pinch with two, fit the whole chart ----
+    const treeBox = document.getElementById('treeContainer');
+    const applyView = () => document.getElementById('treeViewport')
+      ?.setAttribute('transform', `translate(${state.pan.x},${state.pan.y}) scale(${state.zoom})`);
+
+    function fitTree() {
+      const vp = document.getElementById('treeViewport');
+      if (!vp || !treeBox.clientWidth) return false;
+      const b = vp.getBBox();
+      state.zoom = Math.min(1, (treeBox.clientWidth - 16) / b.width, (treeBox.clientHeight - 16) / b.height);
+      state.pan = { x: (treeBox.clientWidth - b.width * state.zoom) / 2 - b.x * state.zoom, y: 8 - b.y * state.zoom };
+      applyView();
+      return true;
+    }
+    resetView = fitTree;
+    zoomTree = delta => { state.zoom = Math.max(0.1, Math.min(2, state.zoom * (1 + delta * 2))); applyView(); };
+
+    let fitted = false;
+    renderTree = (draw => genMap => {
+      draw(genMap);
+      if (!fitted && window.innerWidth < 768 && state.members.length) fitted = fitTree();
+    })(renderTree);
+
+    let last = null;
+    const read = e => {
+      const r = treeBox.getBoundingClientRect(), [a, b] = e.touches;
+      if (!a) return null;
+      const x = (b ? (a.clientX + b.clientX) / 2 : a.clientX) - r.left;
+      const y = (b ? (a.clientY + b.clientY) / 2 : a.clientY) - r.top;
+      return { x, y, dist: b ? Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) : 0 };
+    };
+    ['touchstart', 'touchend', 'touchcancel'].forEach(t => treeBox.addEventListener(t, e => { last = read(e); }, { passive: true }));
+    treeBox.addEventListener('touchmove', e => {
+      const now = read(e);
+      if (!now || !last) return;
+      e.preventDefault();
+      const k = now.dist && last.dist ? Math.max(0.1, Math.min(2, state.zoom * now.dist / last.dist)) / state.zoom : 1;
+      state.pan = { x: now.x - (last.x - state.pan.x) * k, y: now.y - (last.y - state.pan.y) * k };
+      state.zoom *= k;
+      last = now;
+      applyView();
+    }, { passive: false });
+  </script>
 </body>
 </html>
