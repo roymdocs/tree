@@ -738,8 +738,9 @@
         return `
           <div class="flex flex-wrap items-center justify-between gap-2 border border-slate-200 rounded-lg px-3.5 py-2.5 text-xs bg-slate-50">
             <div>
+              <span class="mr-2 font-medium text-slate-800">${esc(m.FULL_NAME)} →</span>
               <span class="px-2 py-0.5 rounded border font-medium ${style.badge}">${!isFrom && l.RELATION === 'PARENT_OF' ? 'CHILD_OF' : !isFrom && l.RELATION === 'GUARDIAN_OF' ? 'WARD_OF' : esc(l.RELATION)}</span>
-              <span class="ml-2 font-medium text-slate-800">${esc(m.FULL_NAME)} → ${esc(nameOf(otherId))}</span>
+              <span class="ml-2 font-medium text-slate-800">→ ${esc(nameOf(otherId))}</span>
               ${l.NOTES ? `<span class="ml-2 text-slate-500">(${esc(l.NOTES)})</span>` : ''}
             </div>
             <div class="space-x-2">
