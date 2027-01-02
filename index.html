@@ -323,7 +323,7 @@
 
     const setStatus = (msg) => document.getElementById('statusBar').textContent = msg;
     const closeModal = (id) => document.getElementById(id).classList.add('hidden');
-    const esc = s => String(s || '').replace(/&/g, '&').replace(/</g, '<').replace(/"/g, '"');
+    const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
     const firstName = m => (m && m.FULL_NAME ? m.FULL_NAME.split(' ')[0] : 'Ref');
 
     function initialsOf(name) {
@@ -1079,6 +1079,181 @@
     })();
 
     loadAll();
+  </script>
+  <script>
+// Add-on: load after the main <script>. Overrides generations and tree drawing.
+MEMBER_FIELDS.push('FAMILY_NAME');
+document.getElementById('editorForm').lastElementChild.insertAdjacentHTML('beforebegin',
+  '<div class="sm:col-span-3"><label class="block text-slate-600 mb-1">Family name (title of this person\'s family box)</label><input id="e_FAMILY_NAME" class="w-full border rounded-lg px-3 py-2" /></div>');
+
+// Youngest generation = Gen 1, parents = Gen 2, and so on.
+function computeGenerations() {
+  const d = new Map(state.members.map(m => [m.ID, 0]));
+  const links = state.links.filter(l => d.has(l.FROM_ID) && d.has(l.TO_ID));
+  const up = (id, v) => v > d.get(id) ? (d.set(id, v), true) : false;
+  for (let i = 0, changed = true; changed && i < state.members.length * 3 + 5; i++) {
+    changed = false;
+    const minChild = new Map();
+    links.forEach(({ FROM_ID: a, TO_ID: b, RELATION: r }) => {
+      if (r === 'PARENT_OF') {
+        changed = up(b, d.get(a) + 1) || changed;
+        minChild.set(a, Math.min(minChild.get(a) ?? Infinity, d.get(b)));
+      } else if (r === 'SPOUSE_OF' || r === 'SIBLING_OF') {
+        const v = Math.max(d.get(a), d.get(b));
+        changed = up(a, v) || changed;
+        changed = up(b, v) || changed;
+      }
+    });
+    minChild.forEach((c, p) => { changed = up(p, c - 1) || changed; });
+  }
+  const max = Math.max(0, ...d.values());
+  return new Map([...d].map(([id, v]) => [id, max - v + 1]));
+}
+
+// Keep Grandfather / Grandson wording correct with the reversed numbering.
+getRelationLabel = (orig => (t, r, g) =>
+  orig(t, r, new Map([...g].map(([k, v]) => [k, -v]))).replace('Gen -', 'Gen '))(getRelationLabel);
+
+function buildFamilies(ids) {
+  const byId = new Map(state.members.map(m => [m.ID, m]));
+  const links = state.links.filter(l => ids.has(l.FROM_ID) && ids.has(l.TO_ID));
+  const fams = new Map();
+  const fam = ps => {
+    ps = [...ps].sort((a, b) => (byId.get(a).GENDER === 'Female') - (byId.get(b).GENDER === 'Female'));
+    const key = [...ps].sort().join('|');
+    if (!fams.has(key)) fams.set(key, { p: ps, k: [], sub: [] });
+    return fams.get(key);
+  };
+  links.filter(l => l.RELATION === 'SPOUSE_OF').forEach(l => fam([l.FROM_ID, l.TO_ID]));
+  const parents = new Map();
+  links.filter(l => l.RELATION === 'PARENT_OF').forEach(l =>
+    parents.set(l.TO_ID, [...new Set([...(parents.get(l.TO_ID) || []), l.FROM_ID])]));
+  parents.forEach((ps, kid) => {
+    const f = ps.length > 1 ? fam(ps.slice(0, 2)) : [...fams.values()].find(x => x.p.includes(ps[0])) || fam(ps);
+    f.k.push(kid);
+  });
+  const home = id => [...fams.values()].find(f => f.k.includes(id));
+  const sibs = links.filter(l => l.RELATION === 'SIBLING_OF');
+  sibs.concat(sibs).forEach(({ FROM_ID: a, TO_ID: b }) => {
+    const A = home(a), B = home(b);
+    if (A && !B) A.k.push(b);
+    else if (B && !A) B.k.push(a);
+    else if (!A && !B) fams.set('s' + a + b, { p: [], k: [a, b], sub: [] });
+  });
+  ids.forEach(id => { if (![...fams.values()].some(f => f.p.includes(id) || f.k.includes(id))) fam([id]); });
+  fams.forEach(f => f.k.sort((a, b) => String(byId.get(a).DOB || '9').localeCompare(String(byId.get(b).DOB || '9'))));
+  return [...fams.values()];
+}
+
+function renderTree(genMap) {
+  const svg = document.getElementById('treeSvg');
+  const ids = new Set(getFilteredMembers().map(m => m.ID));
+  if (!ids.size) { svg.innerHTML = '<text x="60" y="80" fill="#94a3b8">No members to display.</text>'; return; }
+  const byId = new Map(state.members.map(m => [m.ID, m]));
+  const refId = document.getElementById('relRefSelect').value;
+  const fams = buildFamilies(ids);
+  const CW = 178, CH = 64, PITCH = 278, SPACE = 44;
+  fams.forEach(f => {
+    f.gen = f.p.length ? genMap.get(f.p[0]) : genMap.get(f.k[0]) + 1;
+    f.w = Math.max(f.p.length * CW + (f.p.length - 1) * 26, f.k.length * (CW + 14) - 14, CW) + 28;
+    f.h = f.k.length && f.p.length ? 200 : 106;
+  });
+
+  // Each married child branches into their own family below.
+  const claimed = new Set();
+  const claim = f => {
+    claimed.add(f);
+    f.k.forEach(k => fams.forEach(c => {
+      if (c.p.includes(k) && !claimed.has(c)) { f.sub.push(c); claim(c); }
+    }));
+    f.span = Math.max(f.w, f.sub.reduce((s, c) => s + c.span + SPACE, -SPACE));
+  };
+  const isChild = new Set(fams.flatMap(f => f.k));
+  const roots = fams.filter(f => !f.p.some(p => isChild.has(p))).sort((a, b) => b.gen - a.gen);
+  const top = [];
+  roots.concat(fams).forEach(f => { if (!claimed.has(f)) { top.push(f); claim(f); } });
+
+  const maxG = Math.max(...fams.map(f => f.gen));
+  const place = (f, left) => {
+    f.x = left + (f.span - f.w) / 2;
+    f.y = (maxG - f.gen) * PITCH;
+    let x = left + (f.span - f.sub.reduce((s, c) => s + c.span + SPACE, -SPACE)) / 2;
+    f.sub.forEach(c => { place(c, x); x += c.span + SPACE; });
+  };
+  top.reduce((x, f) => (place(f, x), x + f.span + SPACE * 2), 0);
+
+  const row = (f, list, gap, dy) => {
+    const total = list.length * (CW + gap) - gap;
+    return list.map((id, i) => ({ id, x: f.x + (f.w - total) / 2 + i * (CW + gap), y: f.y + dy }));
+  };
+  fams.forEach(f => { f.pc = row(f, f.p, 26, 30); f.kc = row(f, f.k, 14, f.p.length ? 126 : 30); });
+
+  const curve = (x1, y1, x2, y2, color = '#a8554f', dash = '') => {
+    const m = (y1 + y2) / 2;
+    return `<path d="M${x1} ${y1} C${x1} ${m} ${x2} ${m} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="${dash}" opacity="0.7" pointer-events="none"/>`;
+  };
+  let boxes = '', edges = '', cards = '', n = 0;
+  const card = c => {
+    const m = byId.get(c.id), sel = c.id === state.selectedId, photo = normalizePhotoUrl(m.PHOTO_URL);
+    const col = m.BRANCH === 'Bride' ? '#e11d48' : m.BRANCH === 'Both' ? '#d97706' : '#4f46e5';
+    const clip = 'cp' + (n++);
+    cards += `<g transform="translate(${c.x},${c.y})" onclick="selectNode('${esc(c.id)}')" class="cursor-pointer">
+      <rect width="${CW}" height="${CH}" rx="9" fill="#fff" stroke="${sel ? '#0f172a' : col}" stroke-width="${sel ? 2.5 : 1}"/>
+      <clipPath id="${clip}"><circle cx="26" cy="32" r="18"/></clipPath><circle cx="26" cy="32" r="18" fill="#e2e8f0"/>
+      ${photo ? `<image href="${esc(photo)}" x="8" y="14" width="36" height="36" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`
+        : `<text x="26" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">${esc(initialsOf(m.FULL_NAME))}</text>`}
+      <text x="50" y="22" font-size="11.5" font-weight="700" fill="#0f172a">${esc(String(m.FULL_NAME).slice(0, 19))}</text>
+      <text x="50" y="38" font-size="9.5" fill="#475569">${esc(getRelationLabel(c.id, refId, genMap).slice(0, 25))}</text>
+      <text x="50" y="53" font-size="9" fill="${col}">Gen ${genMap.get(c.id)}${m.LIVING_STATUS === 'Deceased' ? ', late' : ''}</text></g>`;
+  };
+
+  fams.forEach(f => {
+    const head = f.p.find(id => byId.get(id).FAMILY_NAME) || f.p[0];
+    if (f.p.length > 1 || f.k.length) {
+      const title = head ? byId.get(head).FAMILY_NAME || f.p.map(id => firstName(byId.get(id))).join(' & ') + ' family' : 'Siblings';
+      boxes += `<rect x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" rx="14" fill="#fff" fill-opacity="0.6" stroke="#94a3b8" stroke-width="0.8" pointer-events="none"/>
+        <g ${head ? `onclick="renameFamily('${esc(head)}')" class="cursor-pointer"` : ''}><text x="${f.x + 14}" y="${f.y + 19}" font-size="12" font-weight="700" fill="#334155">${esc(title)}${head ? ' ✎' : ''}</text></g>`;
+    }
+    f.pc.concat(f.kc).forEach(card);
+    if (f.pc.length) {
+      const mid = f.x + f.w / 2, y = f.pc[0].y + CH / 2;
+      if (f.pc.length === 2) edges += `<path d="M${mid - 13} ${y}H${mid + 13}" stroke="#16a34a" stroke-width="2"/><circle cx="${mid}" cy="${y}" r="3.5" fill="#fff" stroke="#16a34a" stroke-width="1.5"/>`;
+      f.kc.forEach(c => { edges += curve(mid, f.pc.length === 2 ? y + 4 : f.pc[0].y + CH, c.x + CW / 2, c.y); });
+    }
+  });
+
+  // Child card to the same person in their own family box (two curves when both spouses have parents).
+  fams.forEach(f => f.kc.forEach(k => fams.forEach(c => c.pc.forEach(p => {
+    if (p.id === k.id) edges += curve(k.x + CW / 2, k.y + CH, p.x + CW / 2, p.y, '#64748b');
+  }))));
+  const first = id => fams.flatMap(f => f.pc.concat(f.kc)).find(c => c.id === id);
+  state.links.filter(l => l.RELATION === 'GUARDIAN_OF' && ids.has(l.FROM_ID) && ids.has(l.TO_ID)).forEach(l => {
+    const a = first(l.FROM_ID), b = first(l.TO_ID);
+    edges += curve(a.x + CW / 2, a.y + CH, b.x + CW / 2, b.y, '#7c3aed', '4 4');
+  });
+
+  const rails = [...new Set(fams.map(f => f.gen))].map(g =>
+    `<text x="-24" y="${(maxG - g) * PITCH + 66}" text-anchor="end" font-size="13" font-weight="700" fill="#334155">Gen ${g}</text>`).join('');
+  svg.innerHTML = `<g id="treeViewport" transform="translate(${state.pan.x},${state.pan.y}) scale(${state.zoom})">${rails}${boxes}${edges}${cards}</g>`;
+}
+
+async function renameFamily(id) {
+  const m = state.members.find(x => x.ID === id);
+  const name = window.prompt('Family name', m.FAMILY_NAME || '');
+  if (name === null) return;
+  const data = {};
+  MEMBER_FIELDS.forEach(f => { data[f] = String(m[f] ?? ''); });
+  data.FAMILY_NAME = name.trim();
+  setStatus('Saving family name...');
+  try {
+    await apiPost({ action: 'update', data });
+    await loadAll();
+    const saved = state.members.find(x => x.ID === id);
+    if ((saved.FAMILY_NAME || '') !== data.FAMILY_NAME) alert('Not saved. Add a FAMILY_NAME column to MEMBERS and check that your Apps Script writes it.');
+  } catch (err) {
+    alert(`Save failed: ${err.message}`);
+  }
+}
   </script>
 </body>
 </html>
