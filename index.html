@@ -110,7 +110,7 @@
       <form onsubmit="createManualLink(event)" class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 text-sm">
         <select id="linkFrom" required class="border rounded-lg px-3 py-2"></select>
         <select id="linkRelation" class="border rounded-lg px-3 py-2">
-          <option value="PARENT_OF">PARENT_OF (Son/Daughter — Blood Red)</option>
+          <option value="PARENT_OF">PARENT_OF (Son/Daughter)</option>
           <option value="SPOUSE_OF">SPOUSE_OF (Spouse — Green)</option>
           <option value="SIBLING_OF">SIBLING_OF (Siblings — Blue)</option>
           <option value="GUARDIAN_OF">GUARDIAN_OF (Guardian — Purple)</option>
@@ -221,7 +221,7 @@
           <div>
             <label class="block text-slate-600 mb-1">Relationship Type</label>
             <select id="ar_REL" class="w-full border rounded-lg px-3 py-2">
-              <option value="PARENT_OF">PARENT_OF (A is Parent of B — Blood Red)</option>
+              <option value="PARENT_OF">PARENT_OF (A is Parent of B)</option>
               <option value="SPOUSE_OF">SPOUSE_OF (A & B are Spouses — Green)</option>
               <option value="SIBLING_OF">SIBLING_OF (A & B are Siblings — Blue)</option>
               <option value="GUARDIAN_OF">GUARDIAN_OF (A is Guardian of B — Purple)</option>
@@ -281,7 +281,7 @@
         <div>
           <label class="block text-slate-600 mb-1">Relation</label>
           <select id="edit_RELATION" class="w-full border rounded-lg px-3 py-2">
-            <option value="PARENT_OF">PARENT_OF (Son/Daughter — Blood Red)</option>
+            <option value="PARENT_OF">PARENT_OF (Son/Daughter)</option>
             <option value="SPOUSE_OF">SPOUSE_OF (Spouse — Green)</option>
             <option value="SIBLING_OF">SIBLING_OF (Siblings — Blue)</option>
             <option value="GUARDIAN_OF">GUARDIAN_OF (Guardian — Purple)</option>
@@ -738,8 +738,8 @@
         return `
           <div class="flex flex-wrap items-center justify-between gap-2 border border-slate-200 rounded-lg px-3.5 py-2.5 text-xs bg-slate-50">
             <div>
-              <span class="px-2 py-0.5 rounded border font-medium ${style.badge}">${esc(l.RELATION)}</span>
-              <span class="ml-2 font-medium text-slate-800">${isFrom ? `${esc(m.FULL_NAME)} → ${esc(nameOf(otherId))}` : `${esc(nameOf(otherId))} → ${esc(m.FULL_NAME)}`}</span>
+              <span class="px-2 py-0.5 rounded border font-medium ${style.badge}">${!isFrom && l.RELATION === 'PARENT_OF' ? 'CHILD_OF' : !isFrom && l.RELATION === 'GUARDIAN_OF' ? 'WARD_OF' : esc(l.RELATION)}</span>
+              <span class="ml-2 font-medium text-slate-800">${esc(m.FULL_NAME)} → ${esc(nameOf(otherId))}</span>
               ${l.NOTES ? `<span class="ml-2 text-slate-500">(${esc(l.NOTES)})</span>` : ''}
             </div>
             <div class="space-x-2">
