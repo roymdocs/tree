@@ -399,8 +399,10 @@
       }
     }
 
+    const byName = () => [...state.members].sort((a, b) => String(a.FULL_NAME).localeCompare(String(b.FULL_NAME)));
+
     function populateSelects() {
-      const opts = state.members.map(m => `<option value="${m.ID}">${esc(m.FULL_NAME)} (${m.ID})</option>`).join('');
+      const opts = byName().map(m => `<option value="${m.ID}">${esc(m.FULL_NAME)} (${m.ID})</option>`).join('');
       const refSel = document.getElementById('relRefSelect');
       const prevRef = refSel.value || 'FAM000001';
       refSel.innerHTML = opts;
@@ -587,7 +589,7 @@
         const el = document.getElementById('f_' + role);
         const first = role === 'GUARDIAN' ? '<option value="NONE">None</option>'
           : `<option value="">Select...</option><option value="NONE">${role === 'SPOUSE' ? 'Not married / not in tree' : 'Not in tree'}</option>`;
-        el.innerHTML = first + state.members.filter(m => m.ID !== member?.ID)
+        el.innerHTML = first + byName().filter(m => m.ID !== member?.ID)
           .map(m => `<option value="${m.ID}">${esc(m.FULL_NAME)} (${m.ID})</option>`).join('');
         el.value = cur ? cur.who : (role === 'GUARDIAN' ? 'NONE' : '');
       });
@@ -723,7 +725,7 @@
         `<strong>To Groom:</strong> ${esc(relToGroom)} • <strong>To Reference:</strong> ${esc(relToRef)}<br/><strong>Immediate Connections:</strong> ${esc(immediate)}`;
 
       const targetSel = document.getElementById('ed_TARGET_ID');
-      targetSel.innerHTML = state.members
+      targetSel.innerHTML = byName()
         .filter(x => x.ID !== m.ID)
         .map(x => `<option value="${x.ID}">${esc(x.FULL_NAME)} (${x.ID})</option>`)
         .join('');
@@ -1458,7 +1460,7 @@ loadAll = (orig => async () => { await orig(); await loadMoments(); })(loadAll);
 
 function editMoment(id) {
   const x = state.moments.find(v => v.MOMENT_ID === id);
-  document.getElementById('me_MEMBER_ID').innerHTML = state.members.map(m => `<option value="${m.ID}">${esc(m.FULL_NAME)}</option>`).join('');
+  document.getElementById('me_MEMBER_ID').innerHTML = byName().map(m => `<option value="${m.ID}">${esc(m.FULL_NAME)}</option>`).join('');
   Object.keys(x).forEach(k => { const el = document.getElementById('me_' + k); if (el) el.value = x[k]; });
   document.getElementById('momentModal').classList.remove('hidden');
 }
