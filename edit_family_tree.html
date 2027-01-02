@@ -1327,11 +1327,11 @@ function renderTree(genMap) {
     cards += `<g transform="translate(${c.x},${c.y})" onclick="selectNode('${esc(c.id)}')" class="cursor-pointer">
       <rect width="${CW}" height="${CH}" rx="9" fill="#fff" stroke="${sel ? '#0f172a' : col}" stroke-width="${sel ? 2.5 : 1}"/>
       <clipPath id="${clip}"><circle cx="26" cy="32" r="18"/></clipPath><circle cx="26" cy="32" r="18" fill="#e2e8f0"/>
-      ${photo ? `<image href="${esc(photo)}" x="8" y="14" width="36" height="36" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`
+      ${photo ? `<image href="${esc(photo)}" onclick="openPhoto(event,'${esc(c.id)}')" x="8" y="14" width="36" height="36" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`
         : `<text x="26" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">${esc(initialsOf(m.FULL_NAME))}</text>`}
       <text x="50" y="22" font-size="11.5" font-weight="700" fill="#0f172a">${esc(String(m.FULL_NAME).slice(0, 19))}</text>
       <text x="50" y="38" font-size="9.5" fill="#475569">${esc(getRelationLabel(c.id, refId, genMap).replace(/ of [^ ]+$/, '').slice(0, 34))}</text>
-      <text x="50" y="53" font-size="9" fill="${col}">Gen ${genMap.get(c.id)}${m.LIVING_STATUS === 'Deceased' ? ', late' : ''}</text></g>`;
+      <text x="50" y="53" font-size="9" fill="${col}">Gen ${genMap.get(c.id)}${m.LIVING_STATUS === 'Deceased' ? ', late' : ''}${m.CITY_NATIVE_PLACE ? `<tspan fill="#64748b"> • ${esc(String(m.CITY_NATIVE_PLACE).slice(0, 22))}</tspan>` : ''}</text></g>`;
   };
 
   const bride = id => byId.get(id).BRANCH === 'Bride';
@@ -1668,5 +1668,25 @@ syncFamilyLinks = (sync => async (id, chosen) => {
       if (box.children.length) panel.insertBefore(box, panel.querySelector(':scope > .border-t'));
     })(renderInspector);
   </script>
+  <script>
+    // ---- Full photo popup ----
+    document.body.insertAdjacentHTML('beforeend',
+      '<div id="photoModal" onclick="closeModal(\'photoModal\')" class="hidden fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center justify-center p-4 cursor-pointer"><img id="photoFull" referrerpolicy="no-referrer" class="max-w-full max-h-[85vh] rounded-lg" alt=""><div id="photoName" class="text-white text-sm mt-3"></div></div>');
+    function showPhoto(url, name) {
+      document.getElementById('photoFull').src = url.replace('sz=w240', 'sz=w1600');
+      document.getElementById('photoName').textContent = name + ' (tap to close)';
+      document.getElementById('photoModal').classList.remove('hidden');
+    }
+    function openPhoto(e, id) {
+      e.stopPropagation();
+      const m = state.members.find(x => x.ID === id);
+      showPhoto(normalizePhotoUrl(m.PHOTO_URL), m.FULL_NAME);
+    }
+    document.getElementById('inspectorPanel').addEventListener('click', e => {
+      if (e.target.tagName === 'IMG') showPhoto(e.target.src, e.target.alt);
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal('photoModal'); });
+  </script>
+  <style>#inspectorPanel img { cursor: pointer; }</style>
 </body>
 </html>
