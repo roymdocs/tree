@@ -1687,5 +1687,24 @@ syncFamilyLinks = (sync => async (id, chosen) => {
       if (box.children.length) panel.insertBefore(box, panel.querySelector(':scope > .border-t'));
     })(renderInspector);
   </script>
+  <style>
+    /* No Groom / Bride / Both colour legend */
+    span:has(> .bg-indigo-500), span:has(> .bg-rose-500), span:has(> .bg-amber-500),
+    span.text-slate-300 { display: none !important; }
+  </style>
+  <script>
+    // Open at 60% zoom, aligned to the left.
+    let placed = false;
+    renderTree = (draw => genMap => {
+      draw(genMap);
+      const vp = document.getElementById('treeViewport');
+      if (placed || !vp || !state.members.length) return;
+      const b = vp.getBBox();
+      state.zoom = 0.6;
+      state.pan = { x: 8 - b.x * state.zoom, y: 8 - b.y * state.zoom };
+      vp.setAttribute('transform', `translate(${state.pan.x},${state.pan.y}) scale(${state.zoom})`);
+      placed = true;
+    })(renderTree);
+  </script>
 </body>
 </html>
