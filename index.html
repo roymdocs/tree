@@ -347,7 +347,7 @@
         return `<div class="${sizeClass} rounded-full bg-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center shrink-0">${initials}</div>`;
       }
       return `<img src="${esc(src)}" alt="${esc(member.FULL_NAME)}" referrerpolicy="no-referrer"
-        onerror="this.outerHTML='<div class="${sizeClass} rounded-full bg-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center shrink-0">${initials}</div>'"
+        data-initials="${initials}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${sizeClass} rounded-full bg-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center shrink-0',textContent:this.dataset.initials}))"
         class="${sizeClass} rounded-full object-cover border border-slate-200 shrink-0" />`;
     }
 
@@ -459,6 +459,12 @@
         }
       });
 
+      // People who share a parent are siblings, even without a SIBLING_OF link.
+      const parentIds = new Set(parents.map(p => p.ID));
+      state.links.forEach(l => {
+        if (l.RELATION === 'PARENT_OF' && parentIds.has(l.FROM_ID) && l.TO_ID !== personId && byId.has(l.TO_ID)) siblings.push(byId.get(l.TO_ID));
+      });
+
       const dedup = arr => [...new Map(arr.map(x => [x.ID, x])).values()];
       return {
         parents: dedup(parents),
@@ -508,8 +514,8 @@
       const diff = refGen - tGen;
       const prefix = n => n <= 0 ? '' : n === 1 ? 'Great-' : n === 2 ? '2× Great-' : `${n}× Great-`;
 
-      if (diff > 1) return `${prefix(diff - 1)}${target.GENDER === 'Female' ? 'Grandmother' : 'Grandfather'} of ${refName}`;
-      if (diff < -1) return `${prefix(Math.abs(diff) - 1)}${target.GENDER === 'Female' ? 'Granddaughter' : 'Grandson'} of ${refName}`;
+      if (diff > 1) return `${prefix(diff - 2)}${target.GENDER === 'Female' ? 'Grandmother' : 'Grandfather'} of ${refName}`;
+      if (diff < -1) return `${prefix(Math.abs(diff) - 2)}${target.GENDER === 'Female' ? 'Granddaughter' : 'Grandson'} of ${refName}`;
       return targetConn.children.length ? `Relative (Gen ${tGen})` : `Extended Relative`;
     }
 
@@ -890,6 +896,18 @@
       const rels = state.links.filter(l => l.FROM_ID === m.ID || l.TO_ID === m.ID);
       const nameOf = id => (state.members.find(x => x.ID === id) || {}).FULL_NAME || id;
 
+      // Label describes the OTHER person, as seen from the selected member.
+      const roleOf = (l, otherId) => {
+        const g = (state.members.find(x => x.ID === otherId) || {}).GENDER;
+        const pick = (male, female, any) => g === 'Male' ? male : g === 'Female' ? female : any;
+        const isFrom = l.FROM_ID === m.ID;
+        if (l.RELATION === 'PARENT_OF') return isFrom ? pick('Son', 'Daughter', 'Child') : pick('Father', 'Mother', 'Parent');
+        if (l.RELATION === 'SPOUSE_OF') return pick('Husband', 'Wife', 'Spouse');
+        if (l.RELATION === 'SIBLING_OF') return pick('Brother', 'Sister', 'Sibling');
+        if (l.RELATION === 'GUARDIAN_OF') return isFrom ? 'Ward' : 'Guardian';
+        return l.RELATION;
+      };
+
       panel.innerHTML = `
         <div class="flex items-start gap-3 mb-3">
           ${avatarHtml(m, 'w-14 h-14')}
@@ -911,7 +929,7 @@
               const other = l.FROM_ID === m.ID ? l.TO_ID : l.FROM_ID;
               const style = REL_COLORS[l.RELATION] || { badge: 'bg-slate-100 text-slate-700 border-slate-200', label: l.RELATION };
               return `<div class="flex items-center justify-between text-xs bg-slate-50 px-2 py-1.5 rounded">
-                <span class="truncate"><span class="px-1.5 py-0.5 rounded border text-[10px] font-medium ${style.badge}">${esc(style.label)}</span> → ${esc(nameOf(other))}</span>
+                <span class="truncate"><span class="px-1.5 py-0.5 rounded border text-[10px] font-medium ${style.badge}">${esc(roleOf(l, other))}</span> → ${esc(nameOf(other))}</span>
                 <span class="space-x-1.5 ml-2 whitespace-nowrap">
                   <button onclick="openEditLinkModal('${esc(l.LINK_ID)}')" class="text-indigo-600 hover:underline">Edit</button>
                   <button onclick="deleteLink('${esc(l.LINK_ID)}')" class="text-rose-500 hover:underline">×</button>
