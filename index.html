@@ -19,19 +19,17 @@
       </div>
       <div class="flex flex-wrap gap-2">
         <button onclick="openMemberEditor(null)" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Member</button>
-        <button onclick="switchTab('add-relation')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium">+ Add Relation Page</button>
         <button onclick="loadAll()" class="bg-white border border-slate-300 hover:bg-slate-100 px-3 py-2 rounded-lg text-sm">Refresh</button>
       </div>
     </header>
 
     <!-- View Tabs & Filters -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
+    <div class="sticky top-0 z-30 bg-slate-50 py-2 flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-3">
       <div class="inline-flex flex-wrap bg-white border border-slate-200 rounded-lg p-1 self-start">
         <button id="tab-tree" onclick="switchTab('tree')" class="px-4 py-1.5 rounded-md text-sm font-medium bg-slate-900 text-white">Tree View</button>
         <button id="tab-table" onclick="switchTab('table')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Members Table</button>
         <button id="tab-links" onclick="switchTab('links')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Relationships</button>
         <button id="tab-editor" onclick="switchTab('editor')" class="hidden px-4 py-1.5 rounded-md text-sm font-medium text-indigo-700 bg-indigo-50">Edit Member</button>
-        <button id="tab-add-relation" onclick="switchTab('add-relation')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900">Add Relation</button>
       </div>
 
       <div class="flex flex-wrap gap-2">
@@ -164,6 +162,10 @@
           <div><label class="block text-slate-600 mb-1">Phone</label><input id="e_PHONE" class="w-full border rounded-lg px-3 py-2" /></div>
           <div><label class="block text-slate-600 mb-1">Email</label><input id="e_EMAIL" type="email" class="w-full border rounded-lg px-3 py-2" /></div>
           <div><label class="block text-slate-600 mb-1">Occupation / Education</label><input id="e_OCCUPATION_EDU" class="w-full border rounded-lg px-3 py-2" /></div>
+          <div><label class="block text-slate-600 mb-1">Father *</label><select id="f_FATHER" required class="w-full border rounded-lg px-3 py-2"></select></div>
+          <div><label class="block text-slate-600 mb-1">Mother *</label><select id="f_MOTHER" required class="w-full border rounded-lg px-3 py-2"></select></div>
+          <div><label class="block text-slate-600 mb-1">Spouse *</label><select id="f_SPOUSE" required class="w-full border rounded-lg px-3 py-2"></select></div>
+          <div><label class="block text-slate-600 mb-1">Guardian (optional)</label><select id="f_GUARDIAN"  class="w-full border rounded-lg px-3 py-2"></select></div>
           <div class="sm:col-span-3"><label class="block text-slate-600 mb-1">Photo URL</label><input id="e_PHOTO_URL" type="url" class="w-full border rounded-lg px-3 py-2" /></div>
           <div class="sm:col-span-3"><label class="block text-slate-600 mb-1">Notes</label><textarea id="e_NOTES" rows="2" class="w-full border rounded-lg px-3 py-2"></textarea></div>
           <div class="sm:col-span-3 flex justify-end gap-2 pt-2">
@@ -179,7 +181,6 @@
             <h3 class="text-lg font-bold text-slate-900">Relationships & Immediate Connections</h3>
             <p id="editorRelSummary" class="text-xs text-slate-600"></p>
           </div>
-          <button onclick="goAddRelationForCurrent()" class="px-3.5 py-2 bg-emerald-600 text-white rounded-lg text-xs font-medium hover:bg-emerald-700">+ Add New Relation (Full Page)</button>
         </div>
 
         <form onsubmit="addLinkFromEditor(event)" class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-sm">
@@ -477,46 +478,134 @@
 
     function getRelationLabel(targetId, refId, genMap) {
       const byId = new Map(state.members.map(m => [m.ID, m]));
-      const ref = byId.get(refId);
-      const target = byId.get(targetId);
+      const ref = byId.get(refId), target = byId.get(targetId);
       if (!ref || !target) return '';
       if (targetId === refId) return `Self (${firstName(ref)})`;
+      const g = (id, male, female, any) => ({ Male: male, Female: female })[byId.get(id)?.GENDER] || any;
+      const linked = (id, rel) => state.links.filter(l => l.RELATION === rel && (l.FROM_ID === id || l.TO_ID === id)).map(l => l.FROM_ID === id ? l.TO_ID : l.FROM_ID);
+      const own = id => state.links.filter(l => l.RELATION === 'PARENT_OF' && l.TO_ID === id).map(l => l.FROM_ID);
+      const parentsOf = id => {
+        if (!byId.has(id)) return [];
+        const group = [id];
+        for (let i = 0; i < group.length; i++) linked(group[i], 'SIBLING_OF').forEach(s => group.includes(s) || group.push(s));
+        const ps = [...new Set(group.flatMap(own))];
+        return ps.length || group.length < 2 ? ps : ['sib:' + group.sort()[0]];
+      };
+      const ancestors = id => {
+        const seen = new Map([[id, { d: 0, side: '' }]]), queue = [id];
+        for (let i = 0; i < queue.length; i++) {
+          const { d, side } = seen.get(queue[i]);
+          parentsOf(queue[i]).forEach(p => {
+            if (seen.has(p)) return;
+            seen.set(p, { d: d + 1, side: d ? side : g(p, 'Paternal ', 'Maternal ', '') });
+            queue.push(p);
+          });
+        }
+        return seen;
+      };
+      // Blood relation of t as seen from r, or null.
+      const blood = (r, t) => {
+        const A = ancestors(r), B = ancestors(t);
+        let best = null;
+        A.forEach((x, id) => {
+          const y = B.get(id);
+          if (y && (!best || x.d + y.d < best.a + best.b)) best = { a: x.d, b: y.d, side: x.side };
+        });
+        if (!best || r === t) return null;
+        const { a, b, side } = best;
+        const great = n => 'Great-'.repeat(Math.max(0, n));
+        const w = (m, f, n) => g(t, m, f, n);
+        let text, kind = 'other';
+        if (!b) {
+          kind = a === 1 ? 'parent' : 'other';
+          text = a === 1 ? w('Father', 'Mother', 'Parent') : side + great(a - 2) + w('Grandfather', 'Grandmother', 'Grandparent');
+        } else if (!a) {
+          kind = b === 1 ? 'child' : 'other';
+          text = b === 1 ? w('Son', 'Daughter', 'Child') : great(b - 2) + w('Grandson', 'Granddaughter', 'Grandchild');
+        } else if (a === 1 && b === 1) {
+          kind = 'sibling'; text = w('Brother', 'Sister', 'Sibling');
+        } else if (a === 1) {
+          kind = 'nibling'; text = great(b - 3) + (b > 2 ? 'Grand-' : '') + w('Nephew', 'Niece', 'Nephew/Niece');
+        } else if (b === 1) {
+          kind = 'uncle'; text = side + great(a - 3) + (a > 2 ? 'Grand-' : '') + w('Uncle', 'Aunt', 'Uncle/Aunt');
+        } else {
+          const degree = Math.min(a, b) - 1, removed = Math.abs(a - b);
+          text = side + (['', '', 'second ', 'third '][degree] ?? degree + 'th ') + 'cousin' + (removed ? ` (${removed}× removed)` : '');
+          text = text[0].toUpperCase() + text.slice(1);
+        }
+        return { text, kind };
+      };
+      const find = () => {
+        const mine = linked(refId, 'SPOUSE_OF');
+        if (mine.includes(targetId)) return g(targetId, 'Husband', 'Wife', 'Spouse');
+        const direct = blood(refId, targetId);
+        if (direct) return direct.text;
+        // Target married one of ref's blood relatives.
+        for (const s of linked(targetId, 'SPOUSE_OF')) {
+          const r = blood(refId, s);
+          if (!r) continue;
+          const w = (m, f) => g(targetId, m, f, 'Spouse');
+          if (r.kind === 'uncle') return r.text.replace(/(Uncle\/Aunt|Uncle|Aunt)$/, w('Uncle', 'Aunt')) + ' (by marriage)';
+          if (r.kind === 'sibling') return w('Brother-in-law', 'Sister-in-law');
+          if (r.kind === 'child') return w('Son-in-law', 'Daughter-in-law');
+          if (r.kind === 'parent') return w('Stepfather', 'Stepmother');
+          if (r.kind === 'nibling') return w('Nephew-in-law', 'Niece-in-law');
+          return `${w('Husband', 'Wife')} of ${r.text}`;
+        }
+        // Target is a blood relative of ref's spouse.
+        for (const s of mine) {
+          const r = blood(s, targetId);
+          if (r) {
+            if (r.kind === 'parent') return g(targetId, 'Father-in-law', 'Mother-in-law', 'Parent-in-law');
+            if (r.kind === 'sibling') return g(targetId, 'Brother-in-law', 'Sister-in-law', 'Sibling-in-law');
+            if (r.kind === 'child') return g(targetId, 'Stepson', 'Stepdaughter', 'Stepchild');
+            return `${g(s, "Husband's", "Wife's", "Spouse's")} ${r.text}`;
+          }
+          if (linked(targetId, 'SPOUSE_OF').some(x => blood(s, x)?.kind === 'sibling')) return g(targetId, 'Brother-in-law', 'Sister-in-law', 'Sibling-in-law');
+        }
+        return 'Relative';
+      };
+      return `${find()} of ${firstName(ref)}`;
+    }
 
-      const refConn = getImmediateConnections(refId);
-      const targetConn = getImmediateConnections(targetId);
-      const refName = firstName(ref);
+    // Father, Mother, Spouse and Guardian fields in the member editor.
+    function currentFamily(id) {
+      const other = l => l.FROM_ID === id ? l.TO_ID : l.FROM_ID;
+      const gender = x => state.members.find(m => m.ID === x)?.GENDER;
+      const into = rel => state.links.filter(l => l.RELATION === rel && l.TO_ID === id);
+      const ps = id ? into('PARENT_OF') : [];
+      const father = ps.find(l => gender(l.FROM_ID) === 'Male') || ps.find(l => gender(l.FROM_ID) !== 'Female');
+      const mother = ps.find(l => l !== father);
+      const spouse = id && state.links.find(l => l.RELATION === 'SPOUSE_OF' && (l.FROM_ID === id || l.TO_ID === id));
+      const guardian = id && into('GUARDIAN_OF')[0];
+      const pack = l => l ? { linkId: l.LINK_ID, who: other(l) } : null;
+      return { FATHER: pack(father), MOTHER: pack(mother), SPOUSE: pack(spouse), GUARDIAN: pack(guardian) };
+    }
 
-      if (refConn.spouses.some(x => x.ID === targetId)) return `Spouse of ${refName}`;
-      if (refConn.siblings.some(x => x.ID === targetId)) return `Sibling of ${refName}`;
-      if (refConn.parents.some(x => x.ID === targetId)) return `${target.GENDER === 'Female' ? 'Mother' : 'Father'} of ${refName}`;
-      if (refConn.children.some(x => x.ID === targetId)) return `${target.GENDER === 'Female' ? 'Daughter' : 'Son'} of ${refName}`;
+    function fillFamilyFields(member) {
+      Object.entries(currentFamily(member?.ID)).forEach(([role, cur]) => {
+        const el = document.getElementById('f_' + role);
+        const first = role === 'GUARDIAN' ? '<option value="NONE">None</option>'
+          : `<option value="">Select...</option><option value="NONE">${role === 'SPOUSE' ? 'Not married / not in tree' : 'Not in tree'}</option>`;
+        el.innerHTML = first + state.members.filter(m => m.ID !== member?.ID)
+          .map(m => `<option value="${m.ID}">${esc(m.FULL_NAME)} (${m.ID})</option>`).join('');
+        el.value = cur ? cur.who : (role === 'GUARDIAN' ? 'NONE' : '');
+      });
+    }
 
-      const paternalUncleAunt = refConn.parents.some(p => p.GENDER === 'Male' && getImmediateConnections(p.ID).siblings.some(s => s.ID === targetId));
-      const maternalUncleAunt = refConn.parents.some(p => p.GENDER === 'Female' && getImmediateConnections(p.ID).siblings.some(s => s.ID === targetId));
-      if (paternalUncleAunt || maternalUncleAunt) {
-        const side = paternalUncleAunt ? 'Paternal' : 'Maternal';
-        return `${side} ${target.GENDER === 'Female' ? 'Aunt' : 'Uncle'} of ${refName}`;
+    async function syncFamilyLinks(id, chosen) {
+      const before = currentFamily(id);
+      for (const [role, who] of Object.entries(chosen)) {
+        const cur = before[role], next = who === 'NONE' ? '' : who;
+        if ((cur?.who || '') === next) continue;
+        if (next) await apiPost({
+          action: 'addLink', notes: '',
+          fromId: role === 'SPOUSE' ? id : next,
+          toId: role === 'SPOUSE' ? next : id,
+          relation: role === 'SPOUSE' ? 'SPOUSE_OF' : role === 'GUARDIAN' ? 'GUARDIAN_OF' : 'PARENT_OF'
+        });
+        if (cur) await apiPost({ action: 'deleteLink', linkId: cur.linkId });
       }
-
-      if (refConn.siblings.some(s => getImmediateConnections(s.ID).children.some(c => c.ID === targetId))) {
-        return `${target.GENDER === 'Female' ? 'Niece' : 'Nephew'} of ${refName}`;
-      }
-
-      if (refConn.siblings.some(s => getImmediateConnections(s.ID).spouses.some(sp => sp.ID === targetId))) {
-        return `${target.GENDER === 'Female' ? 'Sister-in-law' : 'Brother-in-law'} of ${refName}`;
-      }
-      if (refConn.spouses.some(sp => getImmediateConnections(sp.ID).parents.some(p => p.ID === targetId))) {
-        return `${target.GENDER === 'Female' ? 'Mother-in-law' : 'Father-in-law'} of ${refName}`;
-      }
-
-      const refGen = genMap.get(refId) || 1;
-      const tGen = genMap.get(targetId) || 1;
-      const diff = refGen - tGen;
-      const prefix = n => n <= 0 ? '' : n === 1 ? 'Great-' : n === 2 ? '2× Great-' : `${n}× Great-`;
-
-      if (diff > 1) return `${prefix(diff - 2)}${target.GENDER === 'Female' ? 'Grandmother' : 'Grandfather'} of ${refName}`;
-      if (diff < -1) return `${prefix(Math.abs(diff) - 2)}${target.GENDER === 'Female' ? 'Granddaughter' : 'Grandson'} of ${refName}`;
-      return targetConn.children.length ? `Relative (Gen ${tGen})` : `Extended Relative`;
     }
 
     function summarizeImmediateConnections(personId) {
@@ -588,6 +677,7 @@
         if (el) el.value = member ? (member[f] || '') : (f === 'BRANCH' ? 'Groom' : f === 'LIVING_STATUS' ? 'Living' : f === 'DOB_PRECISION' ? 'EXACT' : '');
       });
 
+      fillFamilyFields(member);
       document.getElementById('editorRelationshipsCard').classList.toggle('hidden', !member);
       switchTab('editor');
     }
@@ -596,11 +686,17 @@
       e.preventDefault();
       const data = {};
       MEMBER_FIELDS.forEach(f => { data[f] = document.getElementById('e_' + f).value.trim(); });
+      const chosen = {};
+      ['FATHER', 'MOTHER', 'SPOUSE', 'GUARDIAN'].forEach(r => { chosen[r] = document.getElementById('f_' + r).value; });
+      const picked = Object.values(chosen).filter(v => v !== 'NONE');
+      if (new Set(picked).size !== picked.length) { alert('The same person is selected in two family fields.'); return; }
       const action = data.ID ? 'update' : 'add';
       setStatus(action === 'add' ? 'Adding member...' : 'Updating member...');
       try {
         const res = await apiPost({ action, data });
         const savedId = data.ID || res.id;
+        document.getElementById('e_ID').value = savedId; // a retry must not add a second record
+        await syncFamilyLinks(savedId, chosen);
         state.selectedId = savedId;
         state.editingId = savedId;
         await loadAll();
@@ -1128,9 +1224,6 @@ function computeGenerations() {
   return new Map([...d].map(([id, v]) => [id, max - v + 1]));
 }
 
-// Keep Grandfather / Grandson wording correct with the reversed numbering.
-getRelationLabel = (orig => (t, r, g) =>
-  orig(t, r, new Map([...g].map(([k, v]) => [k, -v]))).replace('Gen -', 'Gen '))(getRelationLabel);
 
 function buildFamilies(ids) {
   const byId = new Map(state.members.map(m => [m.ID, m]));
@@ -1221,7 +1314,7 @@ function renderTree(genMap) {
       ${photo ? `<image href="${esc(photo)}" x="8" y="14" width="36" height="36" preserveAspectRatio="xMidYMid slice" clip-path="url(#${clip})"/>`
         : `<text x="26" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">${esc(initialsOf(m.FULL_NAME))}</text>`}
       <text x="50" y="22" font-size="11.5" font-weight="700" fill="#0f172a">${esc(String(m.FULL_NAME).slice(0, 19))}</text>
-      <text x="50" y="38" font-size="9.5" fill="#475569">${esc(getRelationLabel(c.id, refId, genMap).slice(0, 25))}</text>
+      <text x="50" y="38" font-size="9.5" fill="#475569">${esc(getRelationLabel(c.id, refId, genMap).replace(/ of [^ ]+$/, '').slice(0, 27))}</text>
       <text x="50" y="53" font-size="9" fill="${col}">Gen ${genMap.get(c.id)}${m.LIVING_STATUS === 'Deceased' ? ', late' : ''}</text></g>`;
   };
 
