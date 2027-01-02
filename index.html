@@ -1367,5 +1367,131 @@ async function renameFamily(id) {
   }
 }
   </script>
+  <script>
+// ---- Moments ----
+state.moments = [];
+const momentInput = 'class="border rounded-lg px-3 py-2 bg-white"';
+const momentFields = p => `
+  <input id="${p}TITLE" required placeholder="Title *" ${momentInput}>
+  <input id="${p}TYPE" list="momentTypes" placeholder="Type (Photo, Event...)" ${momentInput}>
+  <input id="${p}DATE_OR_YEAR" placeholder="Year, YYYY-MM or date" ${momentInput}>
+  <input id="${p}URL" type="url" placeholder="Link (optional)" ${momentInput}>
+  <textarea id="${p}DESCRIPTION" rows="2" placeholder="Description" class="sm:col-span-2 border rounded-lg px-3 py-2"></textarea>`;
+
+document.getElementById('tab-links').insertAdjacentHTML('afterend',
+  '<button id="tab-moments" onclick="switchTab(\'moments\')" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-600">Moments</button>');
+document.getElementById('view-editor').insertAdjacentHTML('beforeend', `
+  <div id="editorMoments" class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm space-y-3">
+    <h3 class="text-lg font-bold">Moments</h3>
+    <form onsubmit="saveMoment(event, 'mn_')" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">${momentFields('mn_')}
+      <button class="sm:col-span-2 bg-indigo-600 text-white rounded-lg px-4 py-2">Add Moment</button>
+    </form>
+    <div id="editorMomentsList" class="space-y-2"></div>
+  </div>`);
+document.getElementById('view-editor').insertAdjacentHTML('afterend', `
+  <section id="view-moments" class="hidden space-y-2"></section>
+  <datalist id="momentTypes"><option>Photo</option><option>Event</option><option>Video</option><option>Document</option><option>Story</option></datalist>`);
+document.body.insertAdjacentHTML('beforeend', `
+  <div id="momentModal" class="hidden fixed inset-0 bg-slate-900/40 flex items-center justify-center p-4 z-50">
+    <form onsubmit="saveMoment(event, 'me_')" class="bg-white rounded-xl p-6 max-w-lg w-full grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+      <h2 class="sm:col-span-2 text-lg font-semibold">Edit Moment</h2>
+      <input type="hidden" id="me_MOMENT_ID">
+      <select id="me_MEMBER_ID" class="sm:col-span-2 border rounded-lg px-3 py-2"></select>${momentFields('me_')}
+      <button type="button" onclick="closeModal('momentModal')" class="border rounded-lg px-4 py-2">Cancel</button>
+      <button class="bg-indigo-600 text-white rounded-lg px-4 py-2">Save Moment</button>
+    </form>
+  </div>`);
+
+function momentCard(x) {
+  const owner = state.members.find(m => m.ID === x.MEMBER_ID)?.FULL_NAME || x.MEMBER_ID;
+  return `<div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs">
+    <div class="font-semibold text-slate-900">${esc(x.TITLE)}</div>
+    <div class="text-slate-500">${esc([owner, x.TYPE, x.DATE_OR_YEAR].filter(Boolean).join(' • '))}</div>
+    <div class="text-slate-700">${esc(x.DESCRIPTION)}</div>
+    ${/^https?:\/\//i.test(x.URL) ? `<a href="${esc(x.URL)}" target="_blank" rel="noopener" class="text-indigo-600 underline mr-3">Open link</a>` : ''}
+    <button type="button" onclick="editMoment('${esc(x.MOMENT_ID)}')" class="text-indigo-600 hover:underline mr-2">Edit</button>
+    <button type="button" onclick="deleteMoment('${esc(x.MOMENT_ID)}')" class="text-rose-600 hover:underline">Delete</button>
+  </div>`;
+}
+const momentList = (items) => [...items].sort((a, b) => String(b.DATE_OR_YEAR).localeCompare(String(a.DATE_OR_YEAR))).map(momentCard).join('')
+  || '<p class="text-xs text-slate-400">No moments yet.</p>';
+
+function renderMoments() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const visible = new Set(getFilteredMembers().map(m => m.ID));
+  const b = document.getElementById('branchFilter').value;
+  const name = id => state.members.find(m => m.ID === id)?.FULL_NAME || '';
+  document.getElementById('view-moments').innerHTML = momentList(state.moments.filter(x =>
+    (!b || visible.has(x.MEMBER_ID)) && (!q || `${x.TITLE} ${x.TYPE} ${x.DESCRIPTION} ${name(x.MEMBER_ID)}`.toLowerCase().includes(q))));
+  document.getElementById('editorMoments').classList.toggle('hidden', !state.editingId);
+  document.getElementById('editorMomentsList').innerHTML = momentList(state.moments.filter(x => x.MEMBER_ID === state.editingId));
+}
+
+// Right pane: the selected member's moments and those of everyone directly linked.
+renderInspector = (orig => () => {
+  orig();
+  const id = state.selectedId;
+  if (!state.members.some(m => m.ID === id)) return;
+  const ids = new Set([id]);
+  Object.values(getImmediateConnections(id)).flat().forEach(m => ids.add(m.ID));
+  document.getElementById('inspectorPanel').insertAdjacentHTML('beforeend',
+    `<div class="border-t mt-3 pt-3"><div class="text-xs font-semibold text-slate-700 mb-2">Moments</div>
+     <div class="space-y-1.5 max-h-64 overflow-y-auto">${momentList(state.moments.filter(x => ids.has(x.MEMBER_ID)))}</div></div>`);
+})(renderInspector);
+
+renderCurrentView = (orig => () => { orig(); renderMoments(); })(renderCurrentView);
+switchTab = (orig => tab => {
+  orig(tab);
+  document.getElementById('view-moments').classList.toggle('hidden', tab !== 'moments');
+  document.getElementById('tab-moments').className = 'px-4 py-1.5 rounded-md text-sm font-medium ' + (tab === 'moments' ? 'bg-slate-900 text-white' : 'text-slate-600');
+})(switchTab);
+
+async function loadMoments() {
+  try {
+    state.moments = (await apiPost({ action: 'listMoments' })).moments || [];
+    renderCurrentView();
+  } catch (err) {
+    setStatus(`Moments not loaded (is Moments.gs deployed?): ${err.message}`);
+  }
+}
+loadAll = (orig => async () => { await orig(); await loadMoments(); })(loadAll);
+
+function editMoment(id) {
+  const x = state.moments.find(v => v.MOMENT_ID === id);
+  document.getElementById('me_MEMBER_ID').innerHTML = state.members.map(m => `<option value="${m.ID}">${esc(m.FULL_NAME)}</option>`).join('');
+  Object.keys(x).forEach(k => { const el = document.getElementById('me_' + k); if (el) el.value = x[k]; });
+  document.getElementById('momentModal').classList.remove('hidden');
+}
+
+async function saveMoment(e, p) {
+  e.preventDefault();
+  const form = e.target, button = form.querySelector('button:not([type="button"])');
+  const data = { MEMBER_ID: state.editingId };
+  form.querySelectorAll('[id^="' + p + '"]').forEach(el => { data[el.id.slice(p.length)] = el.value.trim(); });
+  button.disabled = true;
+  try {
+    await apiPost({ action: 'saveMoment', data });
+    form.reset();
+    closeModal('momentModal');
+    await loadMoments();
+  } catch (err) {
+    alert(`Save moment failed: ${err.message}`);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function deleteMoment(id) {
+  if (!window.confirm('Delete this moment?')) return;
+  try {
+    await apiPost({ action: 'deleteMoment', MOMENT_ID: id });
+    await loadMoments();
+  } catch (err) {
+    alert(`Delete moment failed: ${err.message}`);
+  }
+}
+
+loadMoments();
+  </script>
 </body>
 </html>
